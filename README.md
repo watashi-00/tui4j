@@ -1,0 +1,316 @@
+# tui4j
+
+Bubble Tea-style terminal UIs for Java — an immutable model, a pure update
+function, a declarative view, and effects as data.
+
+> **Status:** `0.1.0` — first release. The API may still change before `1.0`.
+
+## Why
+
+Writing a full-screen terminal UI in Java usually means dropping into
+procedural code: mutable screen buffers, manual ANSI strings, platform-specific
+raw-mode hacks. `tui4j` brings the architecture that made Bubble Tea pleasant
+to use to modern Java (21+):
+
+- **MVI** — `App<M>` with `init()`, `update(model, msg)`, `view(model)`.
+- **Commands as values** — `Cmd` describes async work, timers, batches and
+  quitting; `update` stays pure and never blocks.
+- **Structured views** — a width-aware `View` grid with styles, borders,
+  alignment and composition instead of raw escape sequences.
+- **Composable widgets** — spinner, progress bar, text input, list, viewport,
+  table, help, tabs and modal.
+- **Cross-platform** — one jar for Windows, macOS and Linux via JLine.
+- **Deterministic tests** — `VirtualTerminal` + `ManualScheduler`, no sleeps.
+
+The only runtime dependency is JLine 4.7.1; everything else is pure JDK 21+
+(records, sealed interfaces, pattern matching, virtual threads).
+
+## Requirements
+
+- Java 21 or newer.
+- A VT-capable terminal (Windows Terminal, recent conhost, any modern
+  Linux/macOS terminal).
+
+## Quick start
+
+```xml
+<dependency>
+    <groupId>dev.watashi</groupId>
+    <artifactId>tui4j</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+A minimal application — the full version lives in
+[`examples/counter`](examples/counter):
+
+```java
+import dev.watashi.tui4j.App;
+import dev.watashi.tui4j.Program;
+import dev.watashi.tui4j.Step;
+import dev.watashi.tui4j.cmd.Cmd;
+import dev.watashi.tui4j.msg.KeyMsg;
+import dev.watashi.tui4j.msg.Msg;
+import dev.watashi.tui4j.style.Border;
+import dev.watashi.tui4j.style.Style;
+import dev.watashi.tui4j.theme.Theme;
+import dev.watashi.tui4j.view.View;
+
+public final class Counter implements App<Counter.Model> {
+
+    public record Model(int count) {}
+
+    @Override
+    public Step<Model> init() {
+        return Step.of(new Model(0));
+    }
+
+    @Override
+    public Step<Model> update(final Model model, final Msg msg) {
+        return switch (msg) {
+            case KeyMsg k when k.is("q", "ctrl+c") -> Step.with(model, Cmd.quit());
+            case KeyMsg k when k.is("+", "=")      -> Step.of(new Model(model.count() + 1));
+            case KeyMsg k when k.is("-", "_")      -> Step.of(new Model(Math.max(0, model.count() - 1)));
+            default -> Step.of(model);
+        };
+    }
+
+    @Override
+    public View view(final Model model) {
+        final Theme theme = Theme.dark();
+        return View.text("Count: " + model.count())
+                .style(Style.of().bold().fg(theme.brand()).border(Border.ROUNDED, theme.border()).padding(1, 2));
+    }
+
+    public static void main(final String[] args) {
+        Program.<Model>builder(new Counter()).title("counter").build().run();
+    }
+}
+```
+
+## API tour
+
+### Model, update, view, messages
+
+An application implements `App<M>`:
+
+- `init()` returns the initial model and an optional startup `Cmd` via
+  `Step.of(model)` or `Step.with(model, cmd)`.
+- `update(model, msg)` is a pure function returning the next `Step<M>`. It runs
+  on the single UI thread and must not block.
+- `view(model)` is a pure function returning a `View`.
+
+Every input and runtime notification is a `Msg`. Built-in records live in
+`dev.watashi.tui4j.msg`:
+
+| Message         | Meaning                                                      |
+|-----------------|--------------------------------------------------------------|
+| `KeyMsg`        | Key press with canonical key name (`"enter"`, `"esc"`, `"ctrl+c"`, `"alt+left"`, `"pgup"`, `"pgdown"`, ...), typed text and an `alt` flag |
+| `WindowSizeMsg` | Terminal resize (also sent initially)                        |
+| `TickMsg`       | One-shot timer from `Cmd.tick`; compare with `tick.is(tag)`  |
+| `PasteMsg`      | Bracketed paste text with normalized newlines                |
+| `CmdFailedMsg`  | A command threw; carries the exception                       |
+| `QuitMsg`       | Program is quitting                                          |
+| `MouseMsg`      | SGR mouse event (when `mouse(true)` is enabled)              |
+| `NoopMsg`       | Internal placeholder; ignored by the runtime                 |
+
+`Msg` is an open marker interface — declare your own messages as records:
+
+```java
+record DataLoaded(List<Row> rows) implements Msg {}
+```
+
+`KeyMsg.is("up", "k")` checks aliases, and `KeyMsg.rune` / `KeyMsg.of` make
+constructing key messages in tests easy.
+
+### Commands
+
+Side effects are values returned from `update`. Commands run outside the UI
+thread; their resulting messages are queued back to `update`.
+
+| Factory                       | Effect                                                       |
+|-------------------------------|--------------------------------------------------------------|
+| `Cmd.none()`                  | Do nothing                                                   |
+| `Cmd.of(Supplier<Msg>)`       | Run on a virtual thread and emit the returned message        |
+| `Cmd.attempt(Callable<Msg>)`  | Same, allowing checked exceptions                            |
+| `Cmd.run(Runnable)`           | Fire-and-forget work                                         |
+| `Cmd.batch(Cmd...)`           | Run concurrently, results arrive as they finish              |
+| `Cmd.sequence(Cmd...)`        | Run one after another, each starting when the previous finishes |
+| `Cmd.tick(Duration, tag)`     | Emit `TickMsg(tag)` after a delay (one-shot; reschedule from `update`) |
+| `Cmd.quit()`                  | Stop the program without calling `update`                    |
+
+A failed command never crashes the runtime: the exception is delivered as
+`CmdFailedMsg` to `update`.
+
+### Views and styling
+
+`View` is an immutable rectangular grid of styled cells. Build views with:
+
+- `View.text(String)` — multi-line text; lines are padded into a rectangle.
+- `View.column(View...)`, `View.row(View...)` — stacking and side-by-side layout.
+- `View.canvas(width, height, canvas -> ...)` — low-level painting with `set`,
+  `text`, `fill`, `hline`, `vline` and `box`.
+- `view.place(width, height, horizontal, vertical)` — clip or align a view
+  inside an explicit box.
+
+`view.style(Style)` returns a new styled view. `Style` is an immutable fluent
+value:
+
+```java
+Style.of()
+        .fg(theme.text())                       // Color.hex / rgb / ansi / indexed / defaultColor
+        .bg(Color.hex("#0f172a"))
+        .bold().italic().underline().reverse()
+        .padding(1, 2)                          // all sides, or top/right/bottom/left
+        .margin(1)                              // transparent outer space
+        .border(Border.ROUNDED, theme.border()) // NORMAL, ROUNDED, DOUBLE, THICK, BLOCK, HIDDEN
+        .width(40).height(10)                   // exact content box
+        .maxWidth(60).maxHeight(20)             // wrap / clip to fit
+        .align(Align.CENTER).alignV(Align.MIDDLE)
+        .transform(Transform.UPPERCASE);        // UPPERCASE, LOWERCASE, TRIM
+```
+
+Display width is computed per code point (`Width.of`, `Width.truncate`,
+`Width.wrap`), with wide CJK/emoji occupying two cells and combining marks
+zero. `Gradient.between(start, end, n)` interpolates colors, and
+`Gradient.apply(text, start, end)` renders text with a horizontal color ramp.
+
+### Widgets
+
+Widgets are plain classes pairing an immutable `State` record with pure
+`update`, `view` (and sometimes `full`/`overlay`) methods — there is no hidden
+widget tree or retained state.
+
+| Widget                 | Highlights                                                             |
+|------------------------|------------------------------------------------------------------------|
+| `Spinner`              | Braille/ASCII/pulse/moon frame sets, tick-tag integration              |
+| `ProgressBar`          | Gradient fill, percentage label, configurable colors and width         |
+| `TextInput`            | Cursor movement, masking, placeholder, horizontal scroll, paste, ctrl shortcuts |
+| `List<T>`              | Cursor, paging, filtering, title, scrolling window, Enter selection    |
+| `Viewport`             | Scrollable line window with optional scrollbar                         |
+| `Table`                | Auto or fixed column widths, truncation, zebra striping, header style  |
+| `Help`                 | Compact single-line footer and full multi-line view                    |
+| `KeyMap`               | Named bindings with key aliases                                        |
+| `Modal`                | Bordered dialog with title, centered overlay over any background view  |
+| `Tabs`                 | Horizontal tab bar with keyboard navigation                            |
+| `Theme`                | Semantic dark/light palette (`brand`, `accent`, `success`, `warn`, ...) |
+
+```java
+List.State<String> list = List.State.of("alpha", "beta", "gamma")
+        .withTitle("Items").withHeight(5).withWidth(30);
+List.Result<String> result = List.update(list, msg);
+if (result.chosen() != null) { /* ... */ }
+```
+
+### Program options
+
+```java
+Program.builder(app)
+        .title("my app")               // OSC 2 window title
+        .altScreen(true)               // default true; false keeps scrollback
+        .mouse(false)                  // SGR mouse reporting
+        .fps(60)                       // 1..120 render cap
+        .disableBracketedPaste(false)
+        .nonInteractive(NonInteractive.PRINT)
+        .build()
+        .run();
+```
+
+`run()` owns the terminal, enters raw mode and the alternate screen, runs the
+event loop and restores everything on exit (including exceptions). The final
+model is returned.
+
+When the terminal is not interactive (dumb terminal, piped stdio,
+zero-sized), `NonInteractive.PRINT` (default) prints the final view as plain
+text without ANSI escapes and returns; `NonInteractive.FAIL` throws
+`TuiException` instead.
+
+### Rendering and color
+
+The runtime rasterizes each view into a `Surface`, encodes rows with
+`AnsiEncoder`, and diffs against the previous frame: only changed rows are
+rewritten, each positioned with `ESC[row;1H` and cleared with `ESC[K`. Resizes
+trigger a full redraw. Color profiles are resolved from the environment
+(`NO_COLOR`, `TERM`, `COLORTERM`) and downsampled automatically:
+
+- `TRUECOLOR` — 24-bit RGB SGR sequences
+- `ANSI256` — nearest xterm-256 index
+- `ANSI16` — nearest of the 16 standard colors
+- `NO_COLOR` — attributes only, colors dropped
+
+## Examples
+
+Runnable applications live under [`examples/`](examples):
+
+| Example                               | Shows                                                        |
+|---------------------------------------|--------------------------------------------------------------|
+| [`counter`](examples/counter)         | Minimal `App`, keys, quit                                    |
+| [`spinner`](examples/spinner)         | Spinner + progress bar driven by a rescheduled tick          |
+| [`todo`](examples/todo)               | `List` + `TextInput` + `Help` keyboard flow                  |
+| [`filebrowser`](examples/filebrowser) | Async directory/file loading with `Cmd`, custom messages, two-pane `Viewport` preview |
+| [`dashboard`](examples/dashboard)     | Tabs, table, gradient bars, spinner, viewport, modal overlay |
+
+Build the library first, then run any example:
+
+```bash
+mvn -q install -DskipTests
+mvn -q -f examples/counter/pom.xml exec:java
+```
+
+See [`examples/README.md`](examples/README.md) for the full list and controls.
+
+## Testing
+
+`VirtualTerminal` (in the main jar) implements `Terminal` entirely in memory,
+and `ManualScheduler` gives ticks and escape timeouts a deterministic virtual
+clock. Inject both through `Program.builder`:
+
+```java
+VirtualTerminal terminal = new VirtualTerminal(80, 24);
+ManualScheduler scheduler = new ManualScheduler();
+Program<Counter.Model> program = Program.builder(new Counter())
+        .terminal(terminal)
+        .scheduler(scheduler)
+        .build();
+
+try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+    Future<Counter.Model> running = threads.submit(program::run);
+    terminal.sendKey("+");
+    terminal.sendKey("+");
+    terminal.sendKey("q");
+    assertEquals(2, running.get(2, TimeUnit.SECONDS).count());
+}
+```
+
+Inspect rendered output with `terminal.output()` (raw ANSI) or
+`terminal.plainOutput()` (escapes stripped), assert on frames with
+`terminal.awaitOutput(...)`, resize with `terminal.resize(cols, rows)`, and
+drive timers by advancing `scheduler.advance(Duration)`. Widgets and views can
+also be tested without a terminal: `view.plain()` returns the trimmed text and
+`view.cellAt(x, y)` exposes individual cells and styles.
+
+The test suite uses JUnit 6 only — no mocking or assertion libraries.
+
+## Build
+
+```bash
+mvn -q verify
+mvn -q javadoc:javadoc
+```
+
+## Native access note (JDK 25+)
+
+JLine loads a small native helper for raw mode and terminal size. On JDK 25
+that triggers a restricted-method warning unless native access is granted:
+
+```bash
+java --enable-native-access=ALL-UNNAMED -jar your-app.jar
+```
+
+The `tui4j` jar manifest declares `Enable-Native-Access: ALL-UNNAMED`, which
+covers code on the classpath; explicit launchers or modular applications should
+pass the flag themselves.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

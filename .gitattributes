@@ -1,0 +1,23 @@
+# Normalize line endings in the repository; check out LF for text by default.
+* text=auto eol=lf
+
+# Java sources and build files are always LF.
+*.java text eol=lf
+*.xml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+
+# Windows scripts keep CRLF so they run with the native shell.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets are never converted.
+*.jar binary
+*.png binary
+*.gif binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.class binary

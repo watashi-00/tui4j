@@ -1,0 +1,36 @@
+# Build output
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Maven
+dependency-reduced-pom.xml
+.flattened-pom.xml
+.mvn/timing.properties
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+.apt_generated/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local design/planning notes
+SPEC.md
+
+# Logs and crash dumps
+*.log
+hs_err_pid*
+replay_pid*
