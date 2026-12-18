@@ -19,6 +19,15 @@ public final class Viewport {
     /** Default viewport width in cells. */
     public static final int DEFAULT_WIDTH = 40;
 
+    /** Default key bindings: same navigation keys as {@code List.DEFAULT_KEYS}. */
+    public static final KeyMap DEFAULT_KEYS = KeyMap.empty()
+            .bind("up", "up", "k")
+            .bind("down", "down", "j")
+            .bind("page-up", "pgup", "pageup")
+            .bind("page-down", "pgdown", "pgdn", "pagedown")
+            .bind("home", "g", "home")
+            .bind("end", "G", "end");
+
     /** Default viewport height in rows. */
     public static final int DEFAULT_HEIGHT = 10;
 
@@ -140,34 +149,49 @@ public final class Viewport {
 
     /**
      * Handles scrolling keys: {@code up/k}, {@code down/j}, {@code pgup},
-     * {@code pgdown}, {@code home/g} and {@code end/G}. The aliases
+     * {@code pgdn}, {@code home/g} and {@code end/G}. The aliases
      * {@code pgdn}, {@code pageup} and {@code pagedown} are also accepted.
+     *
+     * <p>This overload uses {@link #DEFAULT_KEYS}.
      *
      * @param state current state
      * @param msg   incoming message
      * @return new state
      */
     public static State update(final State state, final Msg msg) {
+        return update(state, msg, DEFAULT_KEYS);
+    }
+
+    /**
+     * Handles scrolling according to the supplied key bindings.
+     *
+     * @param state current state
+     * @param msg   incoming message
+     * @param keys  key bindings
+     * @return new state
+     */
+    public static State update(final State state, final Msg msg, final KeyMap keys) {
         Objects.requireNonNull(state, "state");
+        Objects.requireNonNull(keys, "keys");
         if (!(msg instanceof KeyMsg key)) {
             return state;
         }
-        if (key.is("up", "k")) {
+        if (keys.matches("up", key)) {
             return state.withOffset(state.yOffset() - 1);
         }
-        if (key.is("down", "j")) {
+        if (keys.matches("down", key)) {
             return state.withOffset(state.yOffset() + 1);
         }
-        if (key.is("pgup", "pageup")) {
+        if (keys.matches("page-up", key)) {
             return state.withOffset(state.yOffset() - state.height());
         }
-        if (key.is("pgdown", "pgdn", "pagedown")) {
+        if (keys.matches("page-down", key)) {
             return state.withOffset(state.yOffset() + state.height());
         }
-        if (key.is("home", "g")) {
+        if (keys.matches("home", key)) {
             return state.withOffset(0);
         }
-        if (key.is("end", "G")) {
+        if (keys.matches("end", key)) {
             return state.withOffset(state.maxOffset());
         }
         return state;

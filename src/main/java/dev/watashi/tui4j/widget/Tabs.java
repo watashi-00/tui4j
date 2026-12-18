@@ -18,6 +18,15 @@ public final class Tabs {
     /** Separator painted between tab titles. */
     public static final String SEPARATOR = "  ";
 
+    /** Default key bindings: {@code prev} ({@code left}, {@code h}, {@code esc})
+     *  and {@code next} ({@code right}, {@code l}, {@code tab}).
+     *
+     * <p>{@code tab} cycles forward and {@code esc} cycles backward through
+     * the tabs, matching common desktop UI conventions. */
+    public static final KeyMap DEFAULT_KEYS = KeyMap.empty()
+            .bind("prev", "left", "h", "esc")
+            .bind("next", "right", "l", "tab");
+
     /**
      * Tabs state.
      *
@@ -69,19 +78,34 @@ public final class Tabs {
     /**
      * Handles {@code left/h} and {@code right/l} to move the active tab.
      *
+     * <p>This overload uses {@link #DEFAULT_KEYS}.
+     *
      * @param state current state
      * @param msg   incoming message
      * @return new state
      */
     public static State update(final State state, final Msg msg) {
+        return update(state, msg, DEFAULT_KEYS);
+    }
+
+    /**
+     * Handles navigation according to the supplied key bindings.
+     *
+     * @param state current state
+     * @param msg   incoming message
+     * @param keys  key bindings
+     * @return new state
+     */
+    public static State update(final State state, final Msg msg, final KeyMap keys) {
         Objects.requireNonNull(state, "state");
+        Objects.requireNonNull(keys, "keys");
         if (!(msg instanceof KeyMsg key) || state.titles().isEmpty()) {
             return state;
         }
-        if (key.is("left", "h")) {
+        if (keys.matches("prev", key)) {
             return state.withActive(Math.max(0, state.activeIndex() - 1));
         }
-        if (key.is("right", "l")) {
+        if (keys.matches("next", key)) {
             return state.withActive(Math.min(state.titles().size() - 1, state.activeIndex() + 1));
         }
         return state;

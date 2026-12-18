@@ -52,6 +52,24 @@ public final class KeyMap {
     }
 
     /**
+     * Returns a copy with the keys for one binding name replaced.
+     *
+     * <p>Passing no {@code keys} leaves the name bound to an empty list, which
+     * effectively disables that binding. Other bindings are kept as they are.
+     *
+     * @param name binding name
+     * @param keys replacement canonical key names
+     * @return new key map
+     */
+    public KeyMap rebind(final String name, final String... keys) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(keys, "keys");
+        final Map<String, List<String>> next = new LinkedHashMap<>(bindings);
+        next.put(name, List.of(keys));
+        return new KeyMap(Collections.unmodifiableMap(next));
+    }
+
+    /**
      * Returns whether a key triggers a binding.
      *
      * @param name binding name

@@ -25,6 +25,25 @@ public final class List<T> {
     public static final int DEFAULT_WIDTH = 40;
 
     /**
+     * Default key bindings: {@code up} ({@code up}, {@code k}), {@code down}
+     * ({@code down}, {@code j}), {@code page-up} ({@code pgup},
+     * {@code pageup}), {@code page-down} ({@code pgdown}, {@code pgdn},
+     * {@code pagedown}), {@code home} ({@code g}, {@code home}), {@code end}
+     * ({@code G}, {@code end}) and {@code select} ({@code enter}).
+     *
+     * <p>Customize with {@link KeyMap#rebind(String, String...)} and pass the
+     * result to {@link #update(State, Msg, KeyMap)}.
+     */
+    public static final KeyMap DEFAULT_KEYS = KeyMap.empty()
+            .bind("up", "up", "k")
+            .bind("down", "down", "j")
+            .bind("page-up", "pgup", "pageup")
+            .bind("page-down", "pgdown", "pgdn", "pagedown")
+            .bind("home", "g", "home")
+            .bind("end", "G", "end")
+            .bind("select", "enter");
+
+    /**
      * List state. {@code cursor} indexes into {@link #visible()}, {@code offset}
      * is the first visible row.
      *
@@ -198,25 +217,42 @@ public final class List<T> {
      * aliases {@code pgdn}, {@code pageup} and {@code pagedown} are also
      * accepted.
      *
+     * <p>This overload uses {@link #DEFAULT_KEYS}.
+     *
      * @param state current state
      * @param msg   incoming message
      * @param <T>   item type
      * @return updated state and chosen item
      */
     public static <T> Result<T> update(final State<T> state, final Msg msg) {
+        return update(state, msg, DEFAULT_KEYS);
+    }
+
+    /**
+     * Handles navigation according to the supplied key bindings.
+     *
+     * @param state current state
+     * @param msg   incoming message
+     * @param keys  key bindings, for example {@link #DEFAULT_KEYS} with
+     *              individual bindings replaced
+     * @param <T>   item type
+     * @return updated state and chosen item
+     */
+    public static <T> Result<T> update(final State<T> state, final Msg msg, final KeyMap keys) {
         Objects.requireNonNull(state, "state");
+        Objects.requireNonNull(keys, "keys");
         if (!(msg instanceof KeyMsg key)) {
             return new Result<>(state, null);
         }
         final java.util.List<T> visible = state.visible();
         final int n = visible.size();
-        if (key.is("up", "k")) {
+        if (keys.matches("up", key)) {
             return new Result<>(n == 0 ? state : state.withCursor(Math.max(0, state.cursor() - 1)), null);
         }
-        if (key.is("down", "j")) {
+        if (keys.matches("down", key)) {
             return new Result<>(n == 0 ? state : state.withCursor(Math.min(n - 1, state.cursor() + 1)), null);
         }
-        if (key.is("pgup", "pageup")) {
+        if (keys.matches("page-up", key)) {
             if (n == 0) {
                 return new Result<>(state, null);
             }
@@ -225,7 +261,7 @@ public final class List<T> {
             return new Result<>(new State<>(state.items(), cursor, offset, state.filter(), state.title(),
                     state.height(), state.width()), null);
         }
-        if (key.is("pgdown", "pgdn", "pagedown")) {
+        if (keys.matches("page-down", key)) {
             if (n == 0) {
                 return new Result<>(state, null);
             }
@@ -233,13 +269,13 @@ public final class List<T> {
             return new Result<>(new State<>(state.items(), cursor, state.offset(), state.filter(), state.title(),
                     state.height(), state.width()), null);
         }
-        if (key.is("g", "home")) {
+        if (keys.matches("home", key)) {
             return new Result<>(n == 0 ? state : state.withCursor(0), null);
         }
-        if (key.is("G", "end")) {
+        if (keys.matches("end", key)) {
             return new Result<>(n == 0 ? state : state.withCursor(n - 1), null);
         }
-        if (key.is("enter")) {
+        if (keys.matches("select", key)) {
             return new Result<>(state, state.selected());
         }
         return new Result<>(state, null);
