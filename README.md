@@ -1,9 +1,63 @@
 # tui4j
 
-Bubble Tea-style terminal UIs for Java — an immutable model, a pure update
-function, a declarative view, and effects as data.
+Bubble Tea-style terminal UIs for modern Java: an immutable model, a pure
+update function, a declarative view, and effects as data. Java 17+, one jar,
+one runtime dependency (JLine).
 
-> **Status:** `0.1.0` — first release. The API may still change before `1.0`.
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.watashi-00/tui4j.svg)](https://central.sonatype.com/artifact/io.github.watashi-00/tui4j)
+[![CI](https://github.com/watashi-00/tui4j/actions/workflows/ci.yml/badge.svg)](https://github.com/watashi-00/tui4j/actions/workflows/ci.yml)
+[![Java 17+](https://img.shields.io/badge/Java-17%2B-orange.svg)](https://openjdk.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> **Status:** `0.1.0`, first release. The API may still change before `1.0`.
+
+## Showcase
+
+![GateBridge DevOps panel built with tui4j](docs/assets/gatebridge-dashboard.png)
+
+The [GateBridge](https://github.com/GateBridge/GateBridge) DevOps panel runs
+on tui4j in production use: focusable panels (Tab cycles Clusters, Nodes and
+Logs, the focused border lights up), a `Table` with row selection and cell
+styles for node telemetry, `ProgressBar` resource meters, border titles,
+live log streaming injected from other threads through `program.send(msg)`,
+and modal prompts for cluster and gateway management. The whole dashboard
+is a pure `update`/`view` pair over an immutable model.
+
+The migration replaced a hand-rolled TUI: 3,129 lines across 16 files in
+`hexacloud/core/tui` became 2,939 lines across 15 files on tui4j, while
+adding the panel layout and modal prompts above. The 614 lines of terminal
+infrastructure (frame buffer, ANSI renderer, event loop and UI event types)
+were deleted outright; the library owns that now.
+
+![sysmon example](docs/assets/sysmon.png)
+
+[`examples/sysmon`](examples/sysmon) reads real OS and JVM metrics:
+`ProgressBar` resource meters, a CPU history sparkline drawn on a `Canvas`,
+and a selectable `Table` of processes ranked by CPU time, refreshed from a
+tick command.
+
+![logviewer example](docs/assets/logviewer.png)
+
+[`examples/logviewer`](examples/logviewer) combines level `Tabs`, live
+search with `TextInput`, a scrollable log list with per-level colors and a
+detail `Modal` on Enter.
+
+## Why tui4j
+
+There are other Java TUI libraries, including other Bubble Tea ports. This
+one is built around a few specific choices:
+
+| | tui4j | Imperative TUI libraries (Lanterna style) |
+|---|---|---|
+| Architecture | MVI: immutable model, pure `update`, declarative `view`, effects as `Cmd` values | Mutable screen buffers and procedural draw calls |
+| Java floor | 17+, records and sealed types in the API | Often Java 8 era APIs |
+| Dependencies | Single jar, JLine only | Varies, often heavier |
+| Testing | `VirtualTerminal` + `ManualScheduler` in the main jar, deterministic, no sleeps | Usually needs a real terminal or mocks |
+| External events | `program.send(msg)` injects messages from any thread into `update` | Manual redraw coordination |
+| Widgets | Table with selection/viewport, list, modal, tabs, text input, viewport, spinner, progress, help | Basic components, layout by hand |
+
+If you want the Bubble Tea programming model on the JVM with a modern Java
+API and tests that run headless in CI, that is the gap tui4j fills.
 
 ## Why
 
@@ -12,15 +66,19 @@ procedural code: mutable screen buffers, manual ANSI strings, platform-specific
 raw-mode hacks. `tui4j` brings the architecture that made Bubble Tea pleasant
 to use to modern Java (17+):
 
-- **MVI** — `App<M>` with `init()`, `update(model, msg)`, `view(model)`.
-- **Commands as values** — `Cmd` describes async work, timers, batches and
+- **MVI** - `App<M>` with `init()`, `update(model, msg)`, `view(model)`.
+- **Commands as values** - `Cmd` describes async work, timers, batches and
   quitting; `update` stays pure and never blocks.
-- **Structured views** — a width-aware `View` grid with styles, borders,
+- **Structured views** - a width-aware `View` grid with styles, borders,
   alignment and composition instead of raw escape sequences.
-- **Composable widgets** — spinner, progress bar, text input, list, viewport,
+- **Composable widgets** - spinner, progress bar, text input, list, viewport,
   table, help, tabs and modal.
-- **Cross-platform** — one jar for Windows, macOS and Linux via JLine.
-- **Deterministic tests** — `VirtualTerminal` + `ManualScheduler`, no sleeps.
+- **Cross-platform** - one jar for Windows, macOS and Linux via JLine.
+- **Deterministic tests** - `VirtualTerminal` + `ManualScheduler`, no sleeps.
+- **External events** - `program.send(msg)` feeds message buses and log
+  streams into `update` from any thread.
+- **Panel-friendly styling** - border titles (`┤ PANEL ├`), focus-aware
+  borders, `Canvas.draw` to embed widgets inside hand-drawn layouts.
 
 The only runtime dependency is JLine 4.7.1; everything else is pure JDK 17+
 (records, sealed interfaces, pattern matching).
@@ -41,7 +99,7 @@ The only runtime dependency is JLine 4.7.1; everything else is pure JDK 17+
 </dependency>
 ```
 
-A minimal application — the full version lives in
+A minimal application - the full version lives in
 [`examples/counter`](examples/counter):
 
 ```java
@@ -114,7 +172,7 @@ Every input and runtime notification is a `Msg`. Built-in records live in
 | `MouseMsg`      | SGR mouse event (when `mouse(true)` is enabled)              |
 | `NoopMsg`       | Internal placeholder; ignored by the runtime                 |
 
-`Msg` is an open marker interface — declare your own messages as records:
+`Msg` is an open marker interface - declare your own messages as records:
 
 ```java
 record DataLoaded(List<Row> rows) implements Msg {}
@@ -131,7 +189,7 @@ thread; their resulting messages are queued back to `update`.
 | Factory                       | Effect                                                       |
 |-------------------------------|--------------------------------------------------------------|
 | `Cmd.none()`                  | Do nothing                                                   |
-| `Cmd.of(Supplier<Msg>)`       | Run on a virtual thread and emit the returned message        |
+| `Cmd.of(Supplier<Msg>)`       | Run on a worker thread and emit the returned message        |
 | `Cmd.attempt(Callable<Msg>)`  | Same, allowing checked exceptions                            |
 | `Cmd.run(Runnable)`           | Fire-and-forget work                                         |
 | `Cmd.batch(Cmd...)`           | Run concurrently, results arrive as they finish              |
@@ -157,11 +215,11 @@ Messages sent before `run()` starts are queued and delivered in order.
 
 `View` is an immutable rectangular grid of styled cells. Build views with:
 
-- `View.text(String)` — multi-line text; lines are padded into a rectangle.
-- `View.column(View...)`, `View.row(View...)` — stacking and side-by-side layout.
-- `View.canvas(width, height, canvas -> ...)` — low-level painting with `set`,
+- `View.text(String)` - multi-line text; lines are padded into a rectangle.
+- `View.column(View...)`, `View.row(View...)` - stacking and side-by-side layout.
+- `View.canvas(width, height, canvas -> ...)` - low-level painting with `set`,
   `text`, `fill`, `hline`, `vline` and `box`.
-- `view.place(width, height, horizontal, vertical)` — clip or align a view
+- `view.place(width, height, horizontal, vertical)` - clip or align a view
   inside an explicit box.
 
 `view.style(Style)` returns a new styled view. `Style` is an immutable fluent
@@ -190,7 +248,7 @@ zero. `Gradient.between(start, end, n)` interpolates colors, and
 ### Widgets
 
 Widgets are plain classes pairing an immutable `State` record with pure
-`update`, `view` (and sometimes `full`/`overlay`) methods — there is no hidden
+`update`, `view` (and sometimes `full`/`overlay`) methods - there is no hidden
 widget tree or retained state.
 
 | Widget                 | Highlights                                                             |
@@ -245,10 +303,10 @@ rewritten, each positioned with `ESC[row;1H` and cleared with `ESC[K`. Resizes
 trigger a full redraw. Color profiles are resolved from the environment
 (`NO_COLOR`, `TERM`, `COLORTERM`) and downsampled automatically:
 
-- `TRUECOLOR` — 24-bit RGB SGR sequences
-- `ANSI256` — nearest xterm-256 index
-- `ANSI16` — nearest of the 16 standard colors
-- `NO_COLOR` — attributes only, colors dropped
+- `TRUECOLOR` - 24-bit RGB SGR sequences
+- `ANSI256` - nearest xterm-256 index
+- `ANSI16` - nearest of the 16 standard colors
+- `NO_COLOR` - attributes only, colors dropped
 
 ## Examples
 
@@ -261,6 +319,8 @@ Runnable applications live under [`examples/`](examples):
 | [`todo`](examples/todo)               | `List` + `TextInput` + `Help` keyboard flow                  |
 | [`filebrowser`](examples/filebrowser) | Async directory/file loading with `Cmd`, custom messages, two-pane `Viewport` preview |
 | [`dashboard`](examples/dashboard)     | Tabs, table, gradient bars, spinner, viewport, modal overlay |
+| [`sysmon`](examples/sysmon)           | Real OS/JVM metrics, progress bars, canvas sparkline, process table |
+| [`logviewer`](examples/logviewer)     | Level tabs, live search, colored log list, detail modal |
 
 Build the library first, then run any example:
 
@@ -270,6 +330,8 @@ mvn -q -f examples/counter/pom.xml exec:java
 ```
 
 See [`examples/README.md`](examples/README.md) for the full list and controls.
+Starting a new application instead? Copy [`scaffold/`](scaffold), a minimal
+Maven project already wired with the dependency and a runnable `App`.
 
 ## Testing
 
@@ -285,7 +347,7 @@ Program<Counter.Model> program = Program.builder(new Counter())
         .scheduler(scheduler)
         .build();
 
-try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+try (var threads = Executors.newSingleThreadExecutor()) {
     Future<Counter.Model> running = threads.submit(program::run);
     terminal.sendKey("+");
     terminal.sendKey("+");
@@ -301,7 +363,7 @@ drive timers by advancing `scheduler.advance(Duration)`. Widgets and views can
 also be tested without a terminal: `view.plain()` returns the trimmed text and
 `view.cellAt(x, y)` exposes individual cells and styles.
 
-The test suite uses JUnit 6 only — no mocking or assertion libraries.
+The test suite uses JUnit 6 only - no mocking or assertion libraries.
 
 ## Build
 
@@ -323,6 +385,13 @@ The `tui4j` jar manifest declares `Enable-Native-Access: ALL-UNNAMED`, which
 covers code on the classpath; explicit launchers or modular applications should
 pass the flag themselves.
 
+## Roadmap
+
+- Tree widget with expand/collapse navigation.
+- Form/wizard composition on top of `Modal` and `TextInput`.
+- Viewport selection cursor.
+- API stabilization towards `1.0`, driven by real consumers.
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

@@ -27,6 +27,8 @@
         <module>todo</module>
         <module>filebrowser</module>
         <module>dashboard</module>
+        <module>sysmon</module>
+        <module>logviewer</module>
     </modules>
 
     <dependencies>
