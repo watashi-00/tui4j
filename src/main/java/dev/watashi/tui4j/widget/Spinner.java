@@ -53,6 +53,12 @@ public final class Spinner {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param frames non-empty list of frame strings
+         * @param index current frame index
+         * @param style style applied to the frame
+         * @param interval delay between ticks
+         * @param tag tick tag
          */
         public State {
             Objects.requireNonNull(frames, "frames");

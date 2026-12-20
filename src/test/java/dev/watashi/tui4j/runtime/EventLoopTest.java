@@ -39,7 +39,7 @@ class EventLoopTest {
     private record AsyncRun<M>(Thread thread, AtomicReference<M> result, AtomicReference<Throwable> error) {
 
         void awaitSuccess() throws Exception {
-            thread.join(TIMEOUT);
+            thread.join(TIMEOUT.toMillis());
             assertFalse(thread.isAlive(), "program did not finish");
             final Throwable failure = error.get();
             if (failure != null) {
@@ -56,13 +56,14 @@ class EventLoopTest {
     private static <M> AsyncRun<M> start(final Program<M> program) {
         final AtomicReference<M> result = new AtomicReference<>();
         final AtomicReference<Throwable> error = new AtomicReference<>();
-        final Thread thread = Thread.ofVirtual().name("test-tui").start(() -> {
+        final Thread thread = new Thread(() -> {
             try {
                 result.set(program.run());
             } catch (final Throwable t) {
                 error.set(t);
             }
-        });
+        }, "test-tui");
+        thread.start();
         return new AsyncRun<>(thread, result, error);
     }
 
@@ -97,12 +98,18 @@ class EventLoopTest {
             if (msg instanceof NoopMsg) {
                 return Step.of(new Model(model.count(), model.sawQuit(), true));
             }
-            return switch (msg) {
-                case KeyMsg k when k.is("q", "ctrl+c") -> Step.with(model, Cmd.quit());
-                case KeyMsg k when k.is("+", "=") -> Step.of(new Model(model.count() + 1, model.sawQuit(), model.sawNoop()));
-                case KeyMsg k when k.is("-") -> Step.of(new Model(Math.max(0, model.count() - 1), model.sawQuit(), model.sawNoop()));
-                default -> Step.of(model);
-            };
+            if (msg instanceof KeyMsg k) {
+                if (k.is("q", "ctrl+c")) {
+                    return Step.with(model, Cmd.quit());
+                }
+                if (k.is("+", "=")) {
+                    return Step.of(new Model(model.count() + 1, model.sawQuit(), model.sawNoop()));
+                }
+                if (k.is("-")) {
+                    return Step.of(new Model(Math.max(0, model.count() - 1), model.sawQuit(), model.sawNoop()));
+                }
+            }
+            return Step.of(model);
         }
 
         @Override
@@ -209,17 +216,54 @@ class EventLoopTest {
 
         @Override
         public Step<Model> update(final Model model, final Msg msg) {
-            return switch (msg) {
-                case WindowSizeMsg w -> Step.of(new Model(w.width(), w.height()));
-                case KeyMsg k when k.is("q") -> Step.with(model, Cmd.quit());
-                default -> Step.of(model);
-            };
+            if (msg instanceof WindowSizeMsg w) {
+                return Step.of(new Model(w.width(), w.height()));
+            }
+            if (msg instanceof KeyMsg k && k.is("q")) {
+                return Step.with(model, Cmd.quit());
+            }
+            return Step.of(model);
         }
 
         @Override
         public View view(final Model model) {
             return View.text("size=" + model.columns() + "x" + model.rows());
         }
+    }
+
+    @Test
+    void firstFrameAlreadyRendersAtTerminalSize() {
+        final List<String> viewedSizes = new ArrayList<>();
+        final class FirstFrameApp implements App<SizeApp.Model> {
+            @Override
+            public Step<SizeApp.Model> init() {
+                return Step.with(new SizeApp.Model(80, 24), Cmd.quit());
+            }
+
+            @Override
+            public Step<SizeApp.Model> update(final SizeApp.Model model, final Msg msg) {
+                if (msg instanceof WindowSizeMsg w) {
+                    return Step.of(new SizeApp.Model(w.width(), w.height()));
+                }
+                return Step.of(model);
+            }
+
+            @Override
+            public View view(final SizeApp.Model model) {
+                viewedSizes.add(model.columns() + "x" + model.rows());
+                return View.text("size=" + model.columns() + "x" + model.rows());
+            }
+        }
+
+        final VirtualTerminal vt = new VirtualTerminal(120, 40);
+        final SizeApp.Model result = Program.builder(new FirstFrameApp())
+                .terminal(vt).scheduler(new ManualScheduler()).build().run();
+
+        assertEquals(new SizeApp.Model(120, 40), result);
+        assertFalse(viewedSizes.isEmpty(), "at least one frame rendered");
+        assertEquals("120x40", viewedSizes.get(0), "first frame must use the real terminal size");
+        assertFalse(viewedSizes.contains("80x24"), "no frame may render at the app default size");
+        assertFalse(vt.plainOutput().contains("size=80x24"));
     }
 
     @Test
@@ -279,11 +323,13 @@ class EventLoopTest {
 
         @Override
         public Step<Model> update(final Model model, final Msg msg) {
-            return switch (msg) {
-                case TickMsg t when t.is("spin") -> Step.with(new Model(model.ticks() + 1), Cmd.tick(INTERVAL, "spin"));
-                case KeyMsg k when k.is("q") -> Step.with(model, Cmd.quit());
-                default -> Step.of(model);
-            };
+            if (msg instanceof TickMsg t && t.is("spin")) {
+                return Step.with(new Model(model.ticks() + 1), Cmd.tick(INTERVAL, "spin"));
+            }
+            if (msg instanceof KeyMsg k && k.is("q")) {
+                return Step.with(model, Cmd.quit());
+            }
+            return Step.of(model);
         }
 
         @Override
@@ -336,21 +382,21 @@ class EventLoopTest {
 
         @Override
         public Step<Model> update(final Model model, final Msg msg) {
-            return switch (msg) {
-                case Loaded loaded -> {
-                    final List<String> names = new ArrayList<>(model.loaded());
-                    names.add(loaded.name());
-                    names.sort(String::compareTo);
-                    final Model next = new Model(List.copyOf(names), model.error());
-                    yield next.complete() ? Step.with(next, Cmd.quit()) : Step.of(next);
-                }
-                case CmdFailedMsg failed -> {
-                    final Model next = new Model(model.loaded(), String.valueOf(failed.error().getMessage()));
-                    yield next.complete() ? Step.with(next, Cmd.quit()) : Step.of(next);
-                }
-                case KeyMsg k when k.is("q") -> Step.with(model, Cmd.quit());
-                default -> Step.of(model);
-            };
+            if (msg instanceof Loaded loaded) {
+                final List<String> names = new ArrayList<>(model.loaded());
+                names.add(loaded.name());
+                names.sort(String::compareTo);
+                final Model next = new Model(List.copyOf(names), model.error());
+                return next.complete() ? Step.with(next, Cmd.quit()) : Step.of(next);
+            }
+            if (msg instanceof CmdFailedMsg failed) {
+                final Model next = new Model(model.loaded(), String.valueOf(failed.error().getMessage()));
+                return next.complete() ? Step.with(next, Cmd.quit()) : Step.of(next);
+            }
+            if (msg instanceof KeyMsg k && k.is("q")) {
+                return Step.with(model, Cmd.quit());
+            }
+            return Step.of(model);
         }
 
         @Override
@@ -664,5 +710,114 @@ class EventLoopTest {
                 .terminal(vt2).scheduler(new ManualScheduler()).build().run());
         assertEquals("view returned null", viewError.getMessage());
         assertRestored(vt2, viewError);
+    }
+
+    @Test
+    void programSendDeliversExternalMessages() throws Exception {
+        record External(String text) implements Msg {}
+        final App<List<String>> app = new App<>() {
+            @Override
+            public Step<List<String>> init() {
+                return Step.of(List.of());
+            }
+
+            @Override
+            public Step<List<String>> update(final List<String> model, final Msg msg) {
+                if (msg instanceof External e) {
+                    final List<String> next = new ArrayList<>(model);
+                    next.add(e.text());
+                    return Step.of(List.copyOf(next));
+                }
+                if (msg instanceof KeyMsg k && k.is("q")) {
+                    return Step.with(model, Cmd.quit());
+                }
+                return Step.of(model);
+            }
+
+            @Override
+            public View view(final List<String> model) {
+                return View.text(String.join(",", model));
+            }
+        };
+        final VirtualTerminal vt = new VirtualTerminal(40, 8);
+        final Program<List<String>> program = Program.builder(app)
+                .terminal(vt).scheduler(new ManualScheduler()).build();
+        program.send(new External("before"));
+        final AsyncRun<List<String>> run = start(program);
+        program.send(new External("during"));
+        vt.awaitOutput("before,during", TIMEOUT);
+        quitAndJoin(run, vt);
+        assertEquals(List.of("before", "during"), run.resultNow());
+    }
+
+    @Test
+    void tinyAndHugeTerminalsRenderWithoutCrashing() {
+        for (final int[] size : new int[][]{{20, 5}, {300, 100}, {1, 1}}) {
+            final VirtualTerminal vt = new VirtualTerminal(size[0], size[1]);
+            vt.type("q");
+            final SizeApp.Model result = Program.builder(new SizeApp())
+                    .terminal(vt).scheduler(new ManualScheduler()).build().run();
+            assertEquals(new SizeApp.Model(size[0], size[1]), result);
+            assertFalse(vt.rawMode());
+        }
+    }
+
+    @Test
+    void rapidKeyInputIsFullyProcessed() {
+        final VirtualTerminal vt = new VirtualTerminal(40, 8);
+        vt.type("+".repeat(500) + "q");
+        final CounterApp.Model result = Program.builder(new CounterApp())
+                .terminal(vt).scheduler(new ManualScheduler()).build().run();
+        assertEquals(500, result.count());
+    }
+
+    @Test
+    void externalSendFromManyThreadsDeliversEveryMessage() throws Exception {
+        record External(int id) implements Msg {}
+        final App<Integer> app = new App<>() {
+            @Override
+            public Step<Integer> init() {
+                return Step.of(0);
+            }
+
+            @Override
+            public Step<Integer> update(final Integer model, final Msg msg) {
+                if (msg instanceof External) {
+                    return Step.of(model + 1);
+                }
+                if (msg instanceof KeyMsg k && k.is("q")) {
+                    return Step.with(model, Cmd.quit());
+                }
+                return Step.of(model);
+            }
+
+            @Override
+            public View view(final Integer model) {
+                return View.text("count=" + model);
+            }
+        };
+        final VirtualTerminal vt = new VirtualTerminal(40, 8);
+        final Program<Integer> program = Program.builder(app)
+                .terminal(vt).scheduler(new ManualScheduler()).build();
+        final AsyncRun<Integer> run = start(program);
+        final int threads = 8;
+        final int perThread = 250;
+        final Thread[] senders = new Thread[threads];
+        for (int t = 0; t < threads; t++) {
+            final int base = t * perThread;
+            senders[t] = new Thread(() -> {
+                for (int i = 0; i < perThread; i++) {
+                    program.send(new External(base + i));
+                }
+            });
+            senders[t].start();
+        }
+        for (final Thread sender : senders) {
+            sender.join(TIMEOUT.toMillis());
+        }
+        assertTrue(vt.awaitOutput("count=" + (threads * perThread), TIMEOUT),
+                "all externally sent messages delivered");
+        quitAndJoin(run, vt);
+        assertEquals(threads * perThread, run.resultNow());
     }
 }

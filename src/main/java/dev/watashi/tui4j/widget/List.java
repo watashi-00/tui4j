@@ -61,6 +61,14 @@ public final class List<T> {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param items all items
+         * @param cursor selected index within the visible items
+         * @param offset first visible row in the visible items
+         * @param filter case-insensitive substring filter (empty for none)
+         * @param title optional title, or {@code null}
+         * @param height maximum visible rows
+         * @param width width in cells
          */
         public State {
             items = java.util.List.copyOf(Objects.requireNonNull(items, "items"));

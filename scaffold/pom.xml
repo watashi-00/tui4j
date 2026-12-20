@@ -13,13 +13,14 @@
     <description>Demonstrates a full-featured tui4j application with configurable keys</description>
 
     <properties>
-        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <tui4j.version>0.1.0</tui4j.version>
     </properties>
 
     <dependencies>
         <dependency>
-            <groupId>dev.watashi</groupId>
+            <groupId>io.github.watashi-00</groupId>
             <artifactId>tui4j</artifactId>
             <version>${tui4j.version}</version>
         </dependency>

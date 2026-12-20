@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class JLineTerminal implements Terminal {
 
     private static final long RESIZE_POLL_MILLIS = 250L;
+    private static final long INPUT_POLL_MILLIS = 100L;
 
     private final org.jline.terminal.Terminal terminal;
     private final InputStream rawInput;
@@ -47,6 +48,7 @@ public final class JLineTerminal implements Terminal {
     private final ColorProfile colorProfile;
     private final CopyOnWriteArrayList<Runnable> resizeListeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final AtomicBoolean inputClosed = new AtomicBoolean();
 
     private final Object rawLock = new Object();
     private int rawDepth;
@@ -163,9 +165,14 @@ public final class JLineTerminal implements Terminal {
                     return 0;
                 }
                 while (true) {
-                    final int count = rawInput.read(buffer, offset, length);
+                    // Read with a timeout: a plain blocking read holds the
+                    // NonBlockingInputStream monitor indefinitely, which
+                    // deadlocks shutdown() in close() below.
+                    final int count = rawInput instanceof NonBlockingInputStream nonBlocking
+                            ? nonBlocking.readBuffered(buffer, offset, length, INPUT_POLL_MILLIS)
+                            : rawInput.read(buffer, offset, length);
                     if (count == NonBlockingInputStream.READ_EXPIRED) {
-                        if (closed.get()) {
+                        if (inputClosed.get() || closed.get()) {
                             return -1;
                         }
                         continue;
@@ -176,6 +183,7 @@ public final class JLineTerminal implements Terminal {
 
             @Override
             public void close() throws IOException {
+                inputClosed.set(true);
                 if (rawInput instanceof NonBlockingInputStream nonBlocking) {
                     nonBlocking.shutdown();
                 } else {
@@ -269,7 +277,9 @@ public final class JLineTerminal implements Terminal {
                 }
             }
             if (resizePoller == null) {
-                resizePoller = Thread.ofPlatform().daemon().name("tui4j-jline-resize").start(this::pollLoop);
+                resizePoller = new Thread(this::pollLoop, "tui4j-jline-resize");
+                resizePoller.setDaemon(true);
+                resizePoller.start();
             }
         }
     }

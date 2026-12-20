@@ -36,7 +36,7 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     }
 
     /**
-     * Runs {@code fn} on a worker virtual thread and queues its message.
+     * Runs {@code fn} on a worker thread and queues its message.
      *
      * <p>A {@code null} result becomes {@link NoopMsg}, which the runtime
      * ignores. Any thrown exception becomes a
@@ -60,7 +60,7 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     }
 
     /**
-     * Runs {@code task} on a worker virtual thread and ignores its result.
+     * Runs {@code task} on a worker thread and ignores its result.
      *
      * <p>On completion a {@link NoopMsg} is produced internally so that a
      * sequence knows the task has finished. Exceptions become a
@@ -95,7 +95,7 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
         final List<Cmd> active = active(cmds);
         return switch (active.size()) {
             case 0 -> none();
-            case 1 -> active.getFirst();
+            case 1 -> active.get(0);
             default -> new Batch(List.copyOf(active));
         };
     }
@@ -128,7 +128,7 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
         final List<Cmd> active = active(cmds);
         return switch (active.size()) {
             case 0 -> none();
-            case 1 -> active.getFirst();
+            case 1 -> active.get(0);
             default -> new Sequence(List.copyOf(active));
         };
     }
@@ -185,13 +185,15 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     }
 
     /**
-     * Runs a supplier on a worker virtual thread.
+     * Runs a supplier on a worker thread.
      *
      * @param fn message-producing supplier
      */
     record Fn(Supplier<? extends Msg> fn) implements Cmd {
         /**
          * Validates and normalizes the components.
+         *
+         * @param fn message-producing supplier
          */
         public Fn {
             Objects.requireNonNull(fn, "fn");
@@ -199,13 +201,15 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     }
 
     /**
-     * Runs a callable on a worker virtual thread.
+     * Runs a callable on a worker thread.
      *
      * @param fn message-producing callable
      */
     record Attempt(Callable<? extends Msg> fn) implements Cmd {
         /**
          * Validates and normalizes the components.
+         *
+         * @param fn message-producing callable
          */
         public Attempt {
             Objects.requireNonNull(fn, "fn");
@@ -213,13 +217,15 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     }
 
     /**
-     * Runs a fire-and-forget task on a worker virtual thread.
+     * Runs a fire-and-forget task on a worker thread.
      *
      * @param task work to run
      */
     record Run(Runnable task) implements Cmd {
         /**
          * Validates and normalizes the components.
+         *
+         * @param task work to run
          */
         public Run {
             Objects.requireNonNull(task, "task");
@@ -234,6 +240,8 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     record Batch(List<Cmd> cmds) implements Cmd {
         /**
          * Validates and normalizes the components.
+         *
+         * @param cmds active child commands
          */
         public Batch {
             cmds = List.copyOf(Objects.requireNonNull(cmds, "cmds"));
@@ -248,6 +256,8 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     record Sequence(List<Cmd> cmds) implements Cmd {
         /**
          * Validates and normalizes the components.
+         *
+         * @param cmds active child commands
          */
         public Sequence {
             cmds = List.copyOf(Objects.requireNonNull(cmds, "cmds"));
@@ -263,6 +273,9 @@ public sealed interface Cmd permits Cmd.None, Cmd.Fn, Cmd.Attempt, Cmd.Run,
     record Tick(Duration after, Supplier<? extends Msg> msg) implements Cmd {
         /**
          * Validates and normalizes the components.
+         *
+         * @param after delay; negative values are treated as zero
+         * @param msg supplies the message when the timer fires
          */
         public Tick {
             Objects.requireNonNull(after, "after");

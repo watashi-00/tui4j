@@ -19,6 +19,8 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            java: 17
+          - os: ubuntu-latest
             java: 21
           - os: ubuntu-latest
             java: 25

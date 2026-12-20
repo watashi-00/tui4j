@@ -36,6 +36,9 @@ public final class View {
     public record Line(String text, List<Cell> cells) {
         /**
          * Validates and normalizes the components.
+         *
+         * @param text row text without continuation cells
+         * @param cells row cells, width long
          */
         public Line {
             cells = List.copyOf(cells);
@@ -382,6 +385,17 @@ public final class View {
             for (int y = 0; y < padH; y++) {
                 framed[y + 1][0] = v;
                 framed[y + 1][padW + 1] = vRight;
+            }
+            if (style.borderTitle() != null && padW >= 6) {
+                final String label = "┤ " + style.borderTitle() + " ├";
+                int x = 2;
+                for (int i = 0; i < label.length() && x <= padW; i++) {
+                    final int cp = label.codePointAt(i);
+                    if (Character.isSupplementaryCodePoint(cp)) {
+                        i++;
+                    }
+                    framed[0][x++] = Cell.of(cp, borderInk);
+                }
             }
             framed[0][0] = Cell.of(border.topLeft(), borderInk);
             framed[0][padW + 1] = Cell.of(border.topRight(), borderInk);

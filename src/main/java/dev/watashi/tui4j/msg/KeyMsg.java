@@ -18,6 +18,10 @@ public record KeyMsg(String key, String text, boolean alt) implements Msg {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param key canonical key name
+     * @param text typed characters, or {@code ""} for non-rune keys
+     * @param alt whether Alt/Meta was held
      */
     public KeyMsg {
         Objects.requireNonNull(key, "key");

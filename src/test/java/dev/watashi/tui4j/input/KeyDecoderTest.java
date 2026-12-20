@@ -35,7 +35,7 @@ class KeyDecoderTest {
     private static KeyMsg singleKey(final String input) {
         final List<Msg> out = decode(input);
         assertEquals(1, out.size(), "expected exactly one message for " + input);
-        return assertInstanceOf(KeyMsg.class, out.getFirst());
+        return assertInstanceOf(KeyMsg.class, out.get(0));
     }
 
     private static byte[] bytes(final int... values) {

@@ -10,7 +10,7 @@ function, a declarative view, and effects as data.
 Writing a full-screen terminal UI in Java usually means dropping into
 procedural code: mutable screen buffers, manual ANSI strings, platform-specific
 raw-mode hacks. `tui4j` brings the architecture that made Bubble Tea pleasant
-to use to modern Java (21+):
+to use to modern Java (17+):
 
 - **MVI** — `App<M>` with `init()`, `update(model, msg)`, `view(model)`.
 - **Commands as values** — `Cmd` describes async work, timers, batches and
@@ -22,12 +22,12 @@ to use to modern Java (21+):
 - **Cross-platform** — one jar for Windows, macOS and Linux via JLine.
 - **Deterministic tests** — `VirtualTerminal` + `ManualScheduler`, no sleeps.
 
-The only runtime dependency is JLine 4.7.1; everything else is pure JDK 21+
-(records, sealed interfaces, pattern matching, virtual threads).
+The only runtime dependency is JLine 4.7.1; everything else is pure JDK 17+
+(records, sealed interfaces, pattern matching).
 
 ## Requirements
 
-- Java 21 or newer.
+- Java 17 or newer.
 - A VT-capable terminal (Windows Terminal, recent conhost, any modern
   Linux/macOS terminal).
 
@@ -35,7 +35,7 @@ The only runtime dependency is JLine 4.7.1; everything else is pure JDK 21+
 
 ```xml
 <dependency>
-    <groupId>dev.watashi</groupId>
+    <groupId>io.github.watashi-00</groupId>
     <artifactId>tui4j</artifactId>
     <version>0.1.0</version>
 </dependency>
@@ -142,6 +142,17 @@ thread; their resulting messages are queued back to `update`.
 A failed command never crashes the runtime: the exception is delivered as
 `CmdFailedMsg` to `update`.
 
+External events can be injected from any thread with `program.send(msg)`,
+for example to surface a message bus or log stream in `update`:
+
+```java
+Program<Model> program = Program.builder(app).build();
+bus.subscribe(event -> program.send(new BusEvent(event)));
+program.run();
+```
+
+Messages sent before `run()` starts are queued and delivered in order.
+
 ### Views and styling
 
 `View` is an immutable rectangular grid of styled cells. Build views with:
@@ -164,6 +175,7 @@ Style.of()
         .padding(1, 2)                          // all sides, or top/right/bottom/left
         .margin(1)                              // transparent outer space
         .border(Border.ROUNDED, theme.border()) // NORMAL, ROUNDED, DOUBLE, THICK, BLOCK, HIDDEN
+        .borderTitle("PANEL")                   // drawn on the top edge as ┤ PANEL ├
         .width(40).height(10)                   // exact content box
         .maxWidth(60).maxHeight(20)             // wrap / clip to fit
         .align(Align.CENTER).alignV(Align.MIDDLE)
@@ -184,11 +196,11 @@ widget tree or retained state.
 | Widget                 | Highlights                                                             |
 |------------------------|------------------------------------------------------------------------|
 | `Spinner`              | Braille/ASCII/pulse/moon frame sets, tick-tag integration              |
-| `ProgressBar`          | Gradient fill, percentage label, configurable colors and width         |
+| `ProgressBar`          | Gradient or solid fill, percentage label, configurable colors/track    |
 | `TextInput`            | Cursor movement, masking, placeholder, horizontal scroll, paste, ctrl shortcuts |
 | `List<T>`              | Cursor, paging, filtering, title, scrolling window, Enter selection    |
 | `Viewport`             | Scrollable line window with optional scrollbar                         |
-| `Table`                | Auto or fixed column widths, truncation, zebra striping, header style  |
+| `Table`                | Column widths, truncation, zebra, row selection, cell styles, viewport |
 | `Help`                 | Compact single-line footer and full multi-line view                    |
 | `KeyMap`               | Named bindings with key aliases                                        |
 | `Modal`                | Bordered dialog with title, centered overlay over any background view  |

@@ -36,6 +36,9 @@ public final class Tabs {
     public record State(List<String> titles, int activeIndex) {
         /**
          * Validates and normalizes the components.
+         *
+         * @param titles tab labels
+         * @param activeIndex index of the active tab (clamped)
          */
         public State {
             titles = List.copyOf(Objects.requireNonNull(titles, "titles"));

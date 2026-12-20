@@ -37,11 +37,20 @@ public final class ProgressBar {
      * @param startColor  gradient color at the left
      * @param endColor    gradient color at the right
      * @param showPercent whether to append a percentage label
+     * @param trackColor  color of the unfilled track
      */
-    public record State(double percent, int width, Color startColor, Color endColor, boolean showPercent) {
+    public record State(double percent, int width, Color startColor, Color endColor, boolean showPercent,
+                        Color trackColor) {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param percent completion fraction, clamped to 0..1
+         * @param width bar width in cells
+         * @param startColor gradient color at the left
+         * @param endColor gradient color at the right
+         * @param showPercent whether to append a percentage label
+         * @param trackColor color of the unfilled track
          */
         public State {
             if (Double.isNaN(percent)) {
@@ -51,6 +60,21 @@ public final class ProgressBar {
             width = Math.max(1, width);
             startColor = startColor == null ? DEFAULT_START : startColor;
             endColor = endColor == null ? DEFAULT_END : endColor;
+            trackColor = trackColor == null ? TRACK : trackColor;
+        }
+
+        /**
+         * Creates state with the default track color.
+         *
+         * @param percent     completion fraction 0..1
+         * @param width       bar width in cells
+         * @param startColor  gradient color at the left
+         * @param endColor    gradient color at the right
+         * @param showPercent whether to append a percentage label
+         */
+        public State(final double percent, final int width, final Color startColor,
+                     final Color endColor, final boolean showPercent) {
+            this(percent, width, startColor, endColor, showPercent, TRACK);
         }
 
         /**
@@ -60,7 +84,7 @@ public final class ProgressBar {
          * @return progress bar state
          */
         public static State of(final double percent) {
-            return new State(percent, DEFAULT_WIDTH, DEFAULT_START, DEFAULT_END, true);
+            return new State(percent, DEFAULT_WIDTH, DEFAULT_START, DEFAULT_END, true, TRACK);
         }
 
         /**
@@ -70,7 +94,7 @@ public final class ProgressBar {
          * @return new state
          */
         public State withPercent(final double newPercent) {
-            return new State(newPercent, width, startColor, endColor, showPercent);
+            return new State(newPercent, width, startColor, endColor, showPercent, trackColor);
         }
 
         /**
@@ -80,7 +104,7 @@ public final class ProgressBar {
          * @return new state
          */
         public State withWidth(final int newWidth) {
-            return new State(percent, newWidth, startColor, endColor, showPercent);
+            return new State(percent, newWidth, startColor, endColor, showPercent, trackColor);
         }
 
         /**
@@ -91,7 +115,7 @@ public final class ProgressBar {
          * @return new state
          */
         public State withColors(final Color start, final Color end) {
-            return new State(percent, width, start, end, showPercent);
+            return new State(percent, width, start, end, showPercent, trackColor);
         }
 
         /**
@@ -101,7 +125,18 @@ public final class ProgressBar {
          * @return new state
          */
         public State withShowPercent(final boolean show) {
-            return new State(percent, width, startColor, endColor, show);
+            return new State(percent, width, startColor, endColor, show, trackColor);
+        }
+
+        /**
+         * Returns a copy with a different unfilled-track color. Use the
+         * same start/end color for a solid (non-gradient) bar.
+         *
+         * @param newTrackColor track color
+         * @return new state
+         */
+        public State withTrackColor(final Color newTrackColor) {
+            return new State(percent, width, startColor, endColor, showPercent, newTrackColor);
         }
     }
 
@@ -124,7 +159,7 @@ public final class ProgressBar {
                 if (x < filled) {
                     canvas.set(x, 0, FILLED, Style.of().fg(ramp.get(x)));
                 } else {
-                    canvas.set(x, 0, EMPTY, Style.of().fg(TRACK));
+                    canvas.set(x, 0, EMPTY, Style.of().fg(state.trackColor()));
                 }
             }
         });

@@ -24,7 +24,7 @@ class TodoAppTest {
     private record Run<M>(Thread thread, AtomicReference<M> result, AtomicReference<Throwable> error) {
 
         M await() throws Exception {
-            thread.join(TIMEOUT);
+            thread.join(TIMEOUT.toMillis());
             assertFalse(thread.isAlive(), "program did not finish");
             if (error.get() != null) {
                 throw new AssertionError("program failed", error.get());
@@ -36,13 +36,14 @@ class TodoAppTest {
     private static <M> Run<M> start(final Program<M> program) {
         final AtomicReference<M> result = new AtomicReference<>();
         final AtomicReference<Throwable> error = new AtomicReference<>();
-        final Thread thread = Thread.ofVirtual().name("todo-test").start(() -> {
+        final Thread thread = new Thread(() -> {
             try {
                 result.set(program.run());
             } catch (final Throwable t) {
                 error.set(t);
             }
         });
+        thread.start();
         return new Run<>(thread, result, error);
     }
 

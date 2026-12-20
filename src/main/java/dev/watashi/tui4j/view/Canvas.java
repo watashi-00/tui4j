@@ -187,6 +187,35 @@ public final class Canvas {
     }
 
     /**
+     * Paints another view onto this canvas at a position, preserving its
+     * cells and styles. Parts outside the canvas are clipped. This is how
+     * widgets (table, progress bar, list) are embedded inside a larger
+     * canvas-drawn layout.
+     *
+     * @param x    left column of the view
+     * @param y    top row of the view
+     * @param view view to paint
+     * @return this canvas
+     */
+    public Canvas draw(final int x, final int y, final View view) {
+        Objects.requireNonNull(view, "view");
+        for (int row = 0; row < view.height(); row++) {
+            final int targetY = y + row;
+            if (targetY < 0 || targetY >= height) {
+                continue;
+            }
+            for (int col = 0; col < view.width(); col++) {
+                final int targetX = x + col;
+                if (targetX < 0 || targetX >= width) {
+                    continue;
+                }
+                grid[targetY][targetX] = view.cellAt(col, row);
+            }
+        }
+        return this;
+    }
+
+    /**
      * Returns the painted cell at a position.
      *
      * @param x column

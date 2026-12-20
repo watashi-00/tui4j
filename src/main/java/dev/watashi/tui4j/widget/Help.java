@@ -23,6 +23,9 @@ public final class Help {
     public record Binding(String keys, String description) {
         /**
          * Validates and normalizes the components.
+         *
+         * @param keys display text for the keys, e.g. {@code "↑/k"}
+         * @param description action description, e.g. {@code "up"}
          */
         public Binding {
             Objects.requireNonNull(keys, "keys");
@@ -40,6 +43,9 @@ public final class Help {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param bindings bindings in display order
+         * @param width maximum width in cells; zero or negative means unlimited
          */
         public State {
             Objects.requireNonNull(bindings, "bindings");

@@ -92,6 +92,8 @@ public sealed interface Color permits Color.Default, Color.Ansi, Color.Indexed, 
     record Ansi(int index) implements Color {
         /**
          * Validates and normalizes the components.
+         *
+         * @param index 0..15
          */
         public Ansi {
             if (index < 0 || index > 15) {
@@ -108,6 +110,8 @@ public sealed interface Color permits Color.Default, Color.Ansi, Color.Indexed, 
     record Indexed(int index) implements Color {
         /**
          * Validates and normalizes the components.
+         *
+         * @param index 0..255
          */
         public Indexed {
             if (index < 0 || index > 255) {
@@ -126,6 +130,10 @@ public sealed interface Color permits Color.Default, Color.Ansi, Color.Indexed, 
     record Rgb(int r, int g, int b) implements Color {
         /**
          * Validates and normalizes the components.
+         *
+         * @param r red 0..255
+         * @param g green 0..255
+         * @param b blue 0..255
          */
         public Rgb {
             if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) {

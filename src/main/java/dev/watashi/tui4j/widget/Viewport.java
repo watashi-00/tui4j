@@ -44,6 +44,12 @@ public final class Viewport {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param lines content lines
+         * @param width width in cells including the scrollbar column
+         * @param height height in rows
+         * @param yOffset index of the first visible line
+         * @param scrollbar whether to draw a scrollbar in the last column
          */
         public State {
             lines = List.copyOf(Objects.requireNonNull(lines, "lines"));

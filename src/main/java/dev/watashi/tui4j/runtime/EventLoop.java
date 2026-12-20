@@ -20,6 +20,7 @@ import dev.watashi.tui4j.view.View;
 
 import java.io.IOException;
 import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -68,6 +69,13 @@ public final class EventLoop {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param altScreen use the alternate screen buffer
+         * @param mouse enable SGR mouse reporting
+         * @param fps maximum frames per second, clamped to 1..120
+         * @param title window title, or {@code null} for none
+         * @param disableBracketedPaste disable bracketed paste mode
+         * @param nonInteractive behavior when the terminal is not interactive
          */
         public Options {
             fps = Math.max(1, Math.min(120, fps));
@@ -101,7 +109,30 @@ public final class EventLoop {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(terminal, "terminal");
         Objects.requireNonNull(scheduler, "scheduler");
-        return new Session<>(app, options, terminal, scheduler).run();
+        return run(app, options, terminal, scheduler, new LinkedBlockingQueue<>());
+    }
+
+    /**
+     * Runs the program to completion, delivering messages offered to
+     * {@code externalQueue} (from any thread) to {@code update} in order,
+     * interleaved with input, command and tick messages.
+     *
+     * @param app           application
+     * @param options       runtime options
+     * @param terminal      terminal to drive; restored and closed before return
+     * @param scheduler     timer source for ticks and escape timeouts
+     * @param externalQueue queue for externally injected messages
+     * @param <M>           model type
+     * @return the final model
+     */
+    public static <M> M run(final App<M> app, final Options options, final Terminal terminal,
+                            final Scheduler scheduler, final BlockingQueue<Msg> externalQueue) {
+        Objects.requireNonNull(app, "app");
+        Objects.requireNonNull(options, "options");
+        Objects.requireNonNull(terminal, "terminal");
+        Objects.requireNonNull(scheduler, "scheduler");
+        Objects.requireNonNull(externalQueue, "externalQueue");
+        return new Session<>(app, options, terminal, scheduler, externalQueue).run();
     }
 
     private static final class Session<M> {
@@ -109,7 +140,7 @@ public final class EventLoop {
         private final Options options;
         private final Terminal terminal;
         private final Scheduler scheduler;
-        private final LinkedBlockingQueue<Msg> queue = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Msg> queue;
         private final long frameIntervalNanos;
         private final AtomicReference<Size> lastSize = new AtomicReference<>(new Size(1, 1));
         private final Object restoreLock = new Object();
@@ -130,7 +161,9 @@ public final class EventLoop {
         private boolean pasteEnabled;
         private boolean mouseEnabled;
 
-        private Session(final App<M> app, final Options options, final Terminal terminal, final Scheduler scheduler) {
+        private Session(final App<M> app, final Options options, final Terminal terminal,
+                        final Scheduler scheduler, final BlockingQueue<Msg> queue) {
+            this.queue = queue;
             this.app = app;
             this.options = options;
             this.terminal = terminal;
@@ -214,20 +247,40 @@ public final class EventLoop {
             Runtime.getRuntime().addShutdownHook(shutdownHook);
 
             running = true;
-            final Size startSize = lastSize.get();
-            queue.offer(new WindowSizeMsg(startSize.columns(), startSize.rows()));
-
             runner = new CommandRunner(scheduler, queue::offer);
             decoder = new KeyDecoder(KeyDecoder.DEFAULT_ESC_DELAY, scheduler, options.mouse());
 
             resizeListener = this::pollResize;
             terminal.onResize(resizeListener);
-            resizePoller = Thread.ofPlatform().daemon().name("tui4j-resize").start(this::resizeLoop);
+            resizePoller = new Thread(this::resizeLoop, "tui4j-resize");
+            resizePoller.setDaemon(true);
+            resizePoller.start();
 
             inputSource = terminal.input();
-            inputThread = Thread.ofPlatform().daemon().name("tui4j-input").start(this::inputLoop);
+            inputThread = new Thread(this::inputLoop, "tui4j-input");
+            inputThread.setDaemon(true);
+            inputThread.start();
 
+            // Deliver the initial size synchronously, before the first frame
+            // and before init command results, so the first view already
+            // renders at the real terminal size instead of an app default.
+            final Size startSize = lastSize.get();
+            applyUpdate(new WindowSizeMsg(startSize.columns(), startSize.rows()));
             runner.dispatch(initial.cmd());
+        }
+
+        private void applyUpdate(final Msg msg) {
+            final Step<M> step;
+            try {
+                step = app.update(model, msg);
+            } catch (final Throwable failure) {
+                throw wrap("update", failure);
+            }
+            if (step == null) {
+                throw new TuiException("update returned null");
+            }
+            model = step.model();
+            runner.dispatch(step.cmd());
         }
 
         private void loop() {
@@ -280,18 +333,8 @@ public final class EventLoop {
                     continue;
                 }
 
-                final Step<M> step;
-                try {
-                    step = app.update(model, msg);
-                } catch (final Throwable failure) {
-                    throw wrap("update", failure);
-                }
-                if (step == null) {
-                    throw new TuiException("update returned null");
-                }
-                model = step.model();
+                applyUpdate(msg);
                 dirty = true;
-                runner.dispatch(step.cmd());
             }
         }
 
