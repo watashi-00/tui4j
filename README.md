@@ -23,6 +23,25 @@ live log streaming injected from other threads through `program.send(msg)`,
 and modal prompts for cluster and gateway management. The whole dashboard
 is a pure `update`/`view` pair over an immutable model.
 
+The migration replaced a hand-rolled TUI: 3,129 lines across 16 files in
+`hexacloud/core/tui` became 2,939 lines across 15 files on tui4j, while
+adding the panel layout and modal prompts above. The 614 lines of terminal
+infrastructure (frame buffer, ANSI renderer, event loop and UI event types)
+were deleted outright; the library owns that now.
+
+![sysmon example](docs/assets/sysmon.png)
+
+[`examples/sysmon`](examples/sysmon) reads real OS and JVM metrics:
+`ProgressBar` resource meters, a CPU history sparkline drawn on a `Canvas`,
+and a selectable `Table` of processes ranked by CPU time, refreshed from a
+tick command.
+
+![logviewer example](docs/assets/logviewer.png)
+
+[`examples/logviewer`](examples/logviewer) combines level `Tabs`, live
+search with `TextInput`, a scrollable log list with per-level colors and a
+detail `Modal` on Enter.
+
 ## Why tui4j
 
 There are other Java TUI libraries, including other Bubble Tea ports. This
@@ -300,6 +319,8 @@ Runnable applications live under [`examples/`](examples):
 | [`todo`](examples/todo)               | `List` + `TextInput` + `Help` keyboard flow                  |
 | [`filebrowser`](examples/filebrowser) | Async directory/file loading with `Cmd`, custom messages, two-pane `Viewport` preview |
 | [`dashboard`](examples/dashboard)     | Tabs, table, gradient bars, spinner, viewport, modal overlay |
+| [`sysmon`](examples/sysmon)           | Real OS/JVM metrics, progress bars, canvas sparkline, process table |
+| [`logviewer`](examples/logviewer)     | Level tabs, live search, colored log list, detail modal |
 
 Build the library first, then run any example:
 
