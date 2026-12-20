@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout and style - tui4j</title>
+<meta name="description" content="tui4j: Bubble Tea-style terminal UIs for Java 17+.">
+<style>
+:root{--bg:#121212;--surface:#1a1a1a;--surface2:#222;--text:#e6e6e6;--muted:#9a9a9a;
+--border:#2c2c2c;--accent:#a855f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.65}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:flex;min-height:100vh}
+nav{width:240px;flex:none;background:var(--surface);border-right:1px solid var(--border);
+padding:24px 18px;position:sticky;top:0;height:100vh}
+nav .brand{font-weight:700;font-size:20px;color:var(--text)}
+nav .brand span{color:var(--accent)}
+nav .tag{color:var(--muted);font-size:13px;margin:4px 0 20px}
+nav a{display:block;color:var(--muted);padding:6px 10px;border-radius:6px;font-size:15px}
+nav a:hover{color:var(--text);text-decoration:none;background:var(--surface2)}
+nav a.active{color:var(--text);background:var(--surface2);border-left:3px solid var(--accent)}
+main{flex:1;min-width:0;max-width:860px;padding:40px 48px 80px}
+h1{font-size:34px;margin:0 0 16px}
+h2{font-size:24px;margin:36px 0 12px;border-bottom:1px solid var(--border);padding-bottom:6px}
+h3{font-size:19px;margin:28px 0 8px}
+p,li{color:#d4d4d4}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;
+background:var(--surface2);padding:1px 5px;border-radius:4px}
+pre{background:#0d0d0d;border:1px solid var(--border);border-radius:8px;padding:16px;
+overflow-x:auto;position:relative}
+pre code{background:none;padding:0;font-size:14px;line-height:1.55;color:#e6e6e6}
+.copy{position:absolute;top:8px;right:8px;background:var(--surface2);color:var(--muted);
+border:1px solid var(--border);border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12px}
+.copy:hover{color:var(--text)}
+img{max-width:100%;border:1px solid var(--border);border-radius:8px}
+table{border-collapse:collapse;width:100%;margin:16px 0}
+th,td{border:1px solid var(--border);padding:8px 12px;text-align:left;font-size:15px}
+th{background:var(--surface)}
+blockquote{border-left:3px solid var(--accent);margin:16px 0;padding:4px 16px;color:var(--muted)}
+footer{color:var(--muted);font-size:13px;margin-top:60px;border-top:1px solid var(--border);padding-top:16px}
+@media(max-width:820px){.layout{flex-direction:column}
+nav{width:auto;height:auto;position:static;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+nav .tag{width:100%}main{padding:24px 20px 60px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+<div class="brand">tui<span>4</span>j</div>
+<div class="tag">Terminal UIs for Java 17+</div>
+<a href="index.html">tui4j</a>
+<a href="getting-started.html">Getting started</a>
+<a href="concepts.html">Concepts</a>
+<a href="widgets.html">Widgets</a>
+<a href="layout.html" class=active>Layout and style</a>
+<a href="testing.html">Testing</a>
+<a href="examples.html">Examples</a>
+<a href="migration.html">Migration</a>
+<a href="https://github.com/watashi-00/tui4j">GitHub</a>
+<a href="https://central.sonatype.com/artifact/io.github.watashi-00/tui4j">Maven Central</a>
+<a href="https://javadoc.io/doc/io.github.watashi-00/tui4j">API reference</a>
+</nav>
+<main>
+<h1>Layout and style</h1>
+<h2>Views compose</h2>
+<p>A <code>View</code> is a width-aware grid of styled cells. Build screens by composing smaller views; the library measures display width, including wide characters, so columns line up.</p>
+<pre><code>View screen = View.column(
+        header,
+        View.row(sidebar, content),
+        footer);</code></pre>
+<p><code>View.text</code> creates text, <code>View.row</code> and <code>View.column</code> compose, <code>View.canvas</code> paints freely, and <code>view.place(width, height, horizontal, vertical)</code> positions a view inside a box. <code>view.plain()</code> returns the unstyled text, which is what tests assert on.</p>
+<h2>Style</h2>
+<p><code>Style</code> is an immutable builder: foreground, background, emphasis, padding, margin, borders, size limits and alignment. Apply it with <code>view.style(style)</code>.</p>
+<pre><code>Style panel = Style.of()
+        .border(Border.ROUNDED, Color.hex(&quot;#a855f7&quot;))
+        .borderTitle(&quot;Clusters&quot;)
+        .padding(0, 1);
+
+View boxed = content.style(panel);</code></pre>
+<p><code>borderTitle</code> puts a title in the top border, the pattern panel dashboards use to label regions and show focus. Border shapes are <code>NORMAL</code>, <code>ROUNDED</code>, <code>DOUBLE</code>, <code>THICK</code>, <code>HIDDEN</code> and <code>NONE</code>.</p>
+<p>Colors come from <code>Color.hex</code>, <code>Color.rgb</code>, <code>Color.indexed</code> and <code>Color.ansi</code>. The renderer degrades truecolor to the terminal profile automatically, so the same code looks right on a 256-color terminal and on a modern one.</p>
+<h2>Theme</h2>
+<p><code>Theme.dark()</code> and <code>Theme.light()</code> provide a coherent palette: brand, accent, text, muted, faint, success, warn, danger, border and selection colors. It is a plain record, so an application can define its own theme value and pass colors around explicitly.</p>
+<pre><code>Theme theme = Theme.dark();
+View title = View.text(&quot;dashboard&quot;).style(Style.of().bold().fg(theme.brand()));</code></pre>
+<h2>Responsive patterns</h2>
+<p>Store the terminal size from <code>WindowSizeMsg</code> in the model and branch on it in <code>view</code>. GateBridge uses a panel grid at 64 columns and wider, and stacks panels vertically below that, dropping the system panel on small terminals.</p>
+<ul><li>Give tables and lists a height derived from the terminal, not a constant.</li><li>Truncate or hide secondary panels before squeezing primary content.</li><li>Test at 80x24 and at a small size such as 40x15; both are one <code>VirtualTerminal</code> away.</li></ul>
+<footer>tui4j 0.1.0 - MIT license. Documentation sources live in docs-src/ in the repository.</footer>
+</main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach(function(pre){
+  var b=document.createElement('button');b.className='copy';b.textContent='Copy';
+  b.onclick=function(){navigator.clipboard.writeText(pre.innerText.replace(/Copy$/,'').trim());
+    b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)};
+  pre.appendChild(b)});
+</script>
+</body>
+</html>

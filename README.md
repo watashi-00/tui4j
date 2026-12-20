@@ -42,6 +42,10 @@ tick command.
 search with `TextInput`, a scrollable log list with per-level colors and a
 detail `Modal` on Enter.
 
+## Documentation
+
+Full documentation lives at https://watashi-00.github.io/tui4j/ : getting started, concepts, widgets, layout, testing, examples and migration. Sources are in `docs-src/`; rebuild the static site with `python3 tools/build-docs.py`. The API reference is on [javadoc.io](https://javadoc.io/doc/io.github.watashi-00/tui4j).
+
 ## Why tui4j
 
 There are other Java TUI libraries, including other Bubble Tea ports. This
