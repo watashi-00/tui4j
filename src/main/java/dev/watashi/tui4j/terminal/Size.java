@@ -13,6 +13,9 @@ public record Size(int columns, int rows) {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param columns number of columns (width)
+     * @param rows number of rows (height)
      */
     public Size {
         if (columns < 0) {

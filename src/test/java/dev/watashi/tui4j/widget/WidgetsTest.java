@@ -465,6 +465,49 @@ class WidgetsTest {
         assertSame(View.EMPTY, Table.view(Table.State.of()));
     }
 
+    @Test
+    void tableSelectionCellStylesAndMaxRowsWindow() {
+        final Style accentBg = Style.of().bg(Color.ansi(4)).bold();
+        final Table.State state = Table.State.of(Table.Column.of("Node", 6), Table.Column.of("Status", 6))
+                .addRows(new String[]{"a", "ON"}, new String[]{"b", "OFF"},
+                        new String[]{"c", "ON"}, new String[]{"d", "OFF"})
+                .withCellStyles(java.util.List.of(
+                        java.util.List.of(Style.of(), Style.of().fg(Color.ansi(2))),
+                        java.util.List.of(Style.of(), Style.of().fg(Color.ansi(1)))))
+                .withSelectedIndex(2)
+                .withSelectedStyle(accentBg)
+                .withMaxRows(2);
+        final View view = Table.view(state);
+        // Window scrolls so the selected row (c) is visible: header + b + c.
+        assertEquals(3, view.height());
+        assertEquals("b      \u2502 OFF   ", view.lines().get(1).text());
+        assertEquals("c      \u2502 ON    ", view.lines().get(2).text());
+        // Selection background spans the whole row, separator included.
+        assertEquals(Color.ansi(4), view.cellAt(0, 2).style().bg());
+        assertEquals(Color.ansi(4), view.cellAt(7, 2).style().bg());
+        assertTrue(view.cellAt(0, 2).style().isBold());
+        // Unselected rows keep their per-cell foreground, no background.
+        assertEquals(Color.ansi(1), view.cellAt(9, 1).style().fg());
+        assertTrue(view.cellAt(9, 1).style().bg() instanceof Color.Default);
+
+        // Selected cell keeps its own foreground over the selection background.
+        final View first = Table.view(state.withSelectedIndex(0).withMaxRows(0));
+        assertEquals(Color.ansi(2), first.cellAt(9, 1).style().fg());
+        assertEquals(Color.ansi(4), first.cellAt(9, 1).style().bg());
+        assertEquals(5, first.height());
+    }
+
+    @Test
+    void progressBarTrackColorAndSolidFill() {
+        final Color solid = Color.hex("#22d3ee");
+        final View view = ProgressBar.view(ProgressBar.State.of(0.5).withWidth(4)
+                .withColors(solid, solid).withTrackColor(Color.ansi(8)).withShowPercent(false));
+        assertEquals(solid, view.cellAt(0, 0).style().fg());
+        assertEquals(solid, view.cellAt(1, 0).style().fg());
+        assertEquals(Color.ansi(8), view.cellAt(2, 0).style().fg());
+        assertEquals(Color.ansi(8), view.cellAt(3, 0).style().fg());
+    }
+
     // ------------------------------------------------------------------
     // Modal, Tabs
     // ------------------------------------------------------------------

@@ -1,5 +1,6 @@
 package dev.watashi.tui4j;
 
+import dev.watashi.tui4j.msg.Msg;
 import dev.watashi.tui4j.runtime.EventLoop;
 import dev.watashi.tui4j.runtime.Scheduler;
 import dev.watashi.tui4j.runtime.SystemScheduler;
@@ -7,6 +8,8 @@ import dev.watashi.tui4j.terminal.JLineTerminal;
 import dev.watashi.tui4j.terminal.Terminal;
 
 import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * Wires an {@link App} to a terminal and runs the event loop.
@@ -31,6 +34,7 @@ public final class Program<M> {
     private final EventLoop.Options options;
     private final Terminal terminal;
     private final Scheduler scheduler;
+    private final BlockingQueue<Msg> externalQueue = new LinkedBlockingQueue<>();
 
     private Program(final Builder<M> builder) {
         this.app = builder.app;
@@ -93,7 +97,7 @@ public final class Program<M> {
         final boolean ownedScheduler = scheduler == null;
         final Scheduler activeScheduler = ownedScheduler ? new SystemScheduler() : scheduler;
         try {
-            return EventLoop.run(app, options, activeTerminal, activeScheduler);
+            return EventLoop.run(app, options, activeTerminal, activeScheduler, externalQueue);
         } finally {
             if (ownedScheduler) {
                 try {
@@ -108,6 +112,19 @@ public final class Program<M> {
                 // EventLoop already restored and closed it; this covers early failures.
             }
         }
+    }
+
+    /**
+     * Injects a message into the running program from any thread, for
+     * example to surface external events (a message bus, a log stream, a
+     * background job) in {@code update}. Messages sent before {@link #run()}
+     * starts are queued and delivered in order once the loop starts;
+     * messages sent after it returns are queued but never delivered.
+     *
+     * @param msg message to deliver to {@code update}
+     */
+    public void send(final Msg msg) {
+        externalQueue.offer(Objects.requireNonNull(msg, "msg"));
     }
 
     /**

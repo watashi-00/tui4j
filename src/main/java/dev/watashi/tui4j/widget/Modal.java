@@ -26,6 +26,10 @@ public final class Modal {
     public record State(String title, View content, int width) {
         /**
          * Validates and normalizes the components.
+         *
+         * @param title dialog title (may be empty)
+         * @param content dialog body
+         * @param width desired total width including border and padding, or * zero/negative for natural width
          */
         public State {
             title = title == null ? "" : title;

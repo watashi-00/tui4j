@@ -24,12 +24,16 @@ public final class Palette {
      * @return three components 0..255
      */
     public static int[] rgbOf(final Color color) {
-        return switch (color) {
-            case Color.Rgb rgb -> new int[]{rgb.r(), rgb.g(), rgb.b()};
-            case Color.Ansi ansi -> ANSI16[ansi.index()].clone();
-            case Color.Indexed indexed -> rgbOfIndexed(indexed.index());
-            case Color.Default ignored -> new int[]{0, 0, 0};
-        };
+        if (color instanceof Color.Rgb rgb) {
+            return new int[]{rgb.r(), rgb.g(), rgb.b()};
+        }
+        if (color instanceof Color.Ansi ansi) {
+            return ANSI16[ansi.index()].clone();
+        }
+        if (color instanceof Color.Indexed indexed) {
+            return rgbOfIndexed(indexed.index());
+        }
+        return new int[]{0, 0, 0};
     }
 
     /**

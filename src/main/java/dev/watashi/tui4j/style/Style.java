@@ -38,6 +38,7 @@ public final class Style {
     private final Align alignH;
     private final Align alignV;
     private final Transform transform;
+    private final String borderTitle;
 
     private Style() {
         this.fg = Color.defaultColor();
@@ -65,6 +66,7 @@ public final class Style {
         this.alignH = Align.LEFT;
         this.alignV = Align.TOP;
         this.transform = null;
+        this.borderTitle = null;
     }
 
     private Style(final Style s) {
@@ -93,6 +95,7 @@ public final class Style {
         this.alignH = s.alignH;
         this.alignV = s.alignV;
         this.transform = s.transform;
+        this.borderTitle = s.borderTitle;
     }
 
     /**
@@ -131,7 +134,7 @@ public final class Style {
                             final boolean strikethrough) {
         return new Style(fg == null ? Color.defaultColor() : fg, bg == null ? Color.defaultColor() : bg,
                 Color.defaultColor(), bold, faint, italic, underline, reverse, strikethrough,
-                0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, Align.LEFT, Align.TOP, null);
+                0, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null, Align.LEFT, Align.TOP, null, null);
     }
 
     /**
@@ -369,7 +372,7 @@ public final class Style {
         return copy(new Style(this), color == null ? Color.defaultColor() : color, bg, borderColor, bold, faint,
                 italic, underline, reverse, strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -382,7 +385,7 @@ public final class Style {
         return copy(new Style(this), fg, color == null ? Color.defaultColor() : color, borderColor, bold, faint,
                 italic, underline, reverse, strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -474,7 +477,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, top, right, bottom, left,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -512,7 +515,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 top, right, bottom, left,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -537,7 +540,32 @@ public final class Style {
         return copy(new Style(this), fg, bg, color == null ? Color.defaultColor() : color, bold, faint, italic,
                 underline, reverse, strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                effective, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                effective, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
+    }
+
+    /**
+     * Returns the title drawn on the top border edge, or {@code null}.
+     *
+     * @return border title or {@code null}
+     */
+    public String borderTitle() {
+        return borderTitle;
+    }
+
+    /**
+     * Sets a title drawn on the top border edge as {@code ┤ title ├},
+     * truncated to fit. Only rendered when a border is set; {@code null}
+     * or blank clears it.
+     *
+     * @param title title text, or {@code null} to clear
+     * @return a new style
+     */
+    public Style borderTitle(final String title) {
+        final String effective = title == null || title.isBlank() ? null : title;
+        return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
+                strikethrough, padTop, padRight, padBottom, padLeft,
+                marginTop, marginRight, marginBottom, marginLeft,
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, effective);
     }
 
     /**
@@ -553,7 +581,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, newWidth < 0 ? null : newWidth, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, newWidth < 0 ? null : newWidth, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -569,7 +597,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, newHeight < 0 ? null : newHeight, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, newHeight < 0 ? null : newHeight, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -585,7 +613,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, newMaxWidth < 0 ? null : newMaxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, newMaxWidth < 0 ? null : newMaxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -601,7 +629,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, newMaxHeight < 0 ? null : newMaxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, newMaxHeight < 0 ? null : newMaxHeight, alignH, alignV, transform, borderTitle);
     }
 
     /**
@@ -630,7 +658,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, align.asHorizontal(), alignV, transform);
+                border, width, height, maxWidth, maxHeight, align.asHorizontal(), alignV, transform, borderTitle);
     }
 
     /**
@@ -644,7 +672,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, align.asVertical(), transform);
+                border, width, height, maxWidth, maxHeight, alignH, align.asVertical(), transform, borderTitle);
     }
 
     /**
@@ -657,7 +685,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, bold, faint, italic, underline, reverse,
                 strikethrough, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, newTransform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, newTransform, borderTitle);
     }
 
     /**
@@ -687,7 +715,7 @@ public final class Style {
         return copy(new Style(this), fg, bg, borderColor, newBold, newFaint, newItalic, newUnderline,
                 newReverse, newStrike, padTop, padRight, padBottom, padLeft,
                 marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     private static void requireNonNegative(final String name, final int a, final int b, final int c, final int d) {
@@ -704,10 +732,11 @@ public final class Style {
                               final int marginTop, final int marginRight, final int marginBottom, final int marginLeft,
                               final Border border, final Integer width, final Integer height,
                               final Integer maxWidth, final Integer maxHeight,
-                              final Align alignH, final Align alignV, final Transform transform) {
+                              final Align alignH, final Align alignV, final Transform transform,
+                              final String borderTitle) {
         return new Style(fg, bg, borderColor, bold, faint, italic, underline, reverse, strikethrough,
                 padTop, padRight, padBottom, padLeft, marginTop, marginRight, marginBottom, marginLeft,
-                border, width, height, maxWidth, maxHeight, alignH, alignV, transform);
+                border, width, height, maxWidth, maxHeight, alignH, alignV, transform, borderTitle);
     }
 
     private Style(final Color fg, final Color bg, final Color borderColor, final boolean bold, final boolean faint,
@@ -716,7 +745,8 @@ public final class Style {
                   final int marginTop, final int marginRight, final int marginBottom, final int marginLeft,
                   final Border border, final Integer width, final Integer height,
                   final Integer maxWidth, final Integer maxHeight,
-                  final Align alignH, final Align alignV, final Transform transform) {
+                  final Align alignH, final Align alignV, final Transform transform,
+                  final String borderTitle) {
         this.fg = fg;
         this.bg = bg;
         this.borderColor = borderColor;
@@ -742,5 +772,6 @@ public final class Style {
         this.alignH = alignH;
         this.alignV = alignV;
         this.transform = transform;
+        this.borderTitle = borderTitle;
     }
 }

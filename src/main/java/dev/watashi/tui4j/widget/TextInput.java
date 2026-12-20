@@ -39,6 +39,14 @@ public final class TextInput {
 
         /**
          * Validates and normalizes the components.
+         *
+         * @param value current text, never {@code null}
+         * @param cursor cursor position as a code point index
+         * @param placeholder text shown while the value is empty
+         * @param width visible width in cells
+         * @param focused whether the input accepts keys and shows the cursor
+         * @param mask replacement string (e.g. {@code "*"}) or {@code null}
+         * @param scroll first visible display column
          */
         public State {
             value = value == null ? "" : value;

@@ -114,32 +114,30 @@ public final class AnsiEncoder {
         if (color instanceof Color.Default || profile == ColorProfile.NO_COLOR) {
             return "";
         }
-        return switch (profile) {
-            case NO_COLOR -> "";
-            case TRUECOLOR -> switch (color) {
-                case Color.Rgb rgb -> (foreground ? "38;2;" : "48;2;")
+        if (color instanceof Color.Rgb rgb) {
+            return switch (profile) {
+                case NO_COLOR -> "";
+                case TRUECOLOR -> (foreground ? "38;2;" : "48;2;")
                         + rgb.r() + ";" + rgb.g() + ";" + rgb.b();
-                case Color.Indexed indexed -> (foreground ? "38;5;" : "48;5;") + indexed.index();
-                case Color.Ansi ansi -> ansiCode(ansi.index(), foreground);
-                case Color.Default ignored -> "";
-            };
-            case ANSI256 -> switch (color) {
-                case Color.Rgb rgb -> (foreground ? "38;5;" : "48;5;")
+                case ANSI256 -> (foreground ? "38;5;" : "48;5;")
                         + nearest256(rgb.r(), rgb.g(), rgb.b());
-                case Color.Indexed indexed -> (foreground ? "38;5;" : "48;5;") + indexed.index();
-                case Color.Ansi ansi -> ansiCode(ansi.index(), foreground);
-                case Color.Default ignored -> "";
+                case ANSI16 -> ansiCode(nearest16(rgb.r(), rgb.g(), rgb.b()), foreground);
             };
-            case ANSI16 -> switch (color) {
-                case Color.Rgb rgb -> ansiCode(nearest16(rgb.r(), rgb.g(), rgb.b()), foreground);
-                case Color.Indexed indexed -> {
+        }
+        if (color instanceof Color.Indexed indexed) {
+            return switch (profile) {
+                case NO_COLOR -> "";
+                case TRUECOLOR, ANSI256 -> (foreground ? "38;5;" : "48;5;") + indexed.index();
+                case ANSI16 -> {
                     final int[] rgb = Palette.rgbOfIndexed(indexed.index());
                     yield ansiCode(nearest16(rgb[0], rgb[1], rgb[2]), foreground);
                 }
-                case Color.Ansi ansi -> ansiCode(ansi.index(), foreground);
-                case Color.Default ignored -> "";
             };
-        };
+        }
+        if (color instanceof Color.Ansi ansi) {
+            return profile == ColorProfile.NO_COLOR ? "" : ansiCode(ansi.index(), foreground);
+        }
+        return "";
     }
 
     private static String ansiCode(final int index, final boolean foreground) {

@@ -14,6 +14,8 @@ public record CmdFailedMsg(Throwable error) implements Msg {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param error the thrown exception
      */
     public CmdFailedMsg {
         Objects.requireNonNull(error, "error");

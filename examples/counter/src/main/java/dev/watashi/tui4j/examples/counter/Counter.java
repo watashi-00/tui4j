@@ -32,12 +32,18 @@ public final class Counter implements App<Counter.Model> {
 
     @Override
     public Step<Model> update(final Model model, final Msg msg) {
-        return switch (msg) {
-            case KeyMsg k when k.is("q", "ctrl+c") -> Step.with(model, Cmd.quit());
-            case KeyMsg k when k.is("+", "=") -> Step.of(new Model(model.count() + 1));
-            case KeyMsg k when k.is("-", "_") -> Step.of(new Model(Math.max(0, model.count() - 1)));
-            default -> Step.of(model);
-        };
+        if (msg instanceof KeyMsg k) {
+            if (k.is("q", "ctrl+c")) {
+                return Step.with(model, Cmd.quit());
+            }
+            if (k.is("+", "=")) {
+                return Step.of(new Model(model.count() + 1));
+            }
+            if (k.is("-", "_")) {
+                return Step.of(new Model(Math.max(0, model.count() - 1)));
+            }
+        }
+        return Step.of(model);
     }
 
     @Override

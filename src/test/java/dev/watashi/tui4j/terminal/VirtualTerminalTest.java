@@ -84,7 +84,7 @@ class VirtualTerminalTest {
     @Test
     void awaitOutputWakesUpOnLaterWrite() throws Exception {
         final VirtualTerminal vt = new VirtualTerminal();
-        final Thread writer = Thread.ofVirtual().start(() -> {
+        final Thread writer = new Thread(() -> {
             try {
                 Thread.sleep(20);
             } catch (final InterruptedException e) {
@@ -92,8 +92,9 @@ class VirtualTerminalTest {
             }
             vt.write("ready");
         });
+        writer.start();
         assertTrue(vt.awaitOutput("ready", Duration.ofSeconds(2)));
-        writer.join(Duration.ofSeconds(2));
+        writer.join(2000);
     }
 
     @Test
@@ -131,17 +132,18 @@ class VirtualTerminalTest {
     void blockingReadUnblocksWhenTerminalCloses() throws Exception {
         final VirtualTerminal vt = new VirtualTerminal();
         final AtomicInteger result = new AtomicInteger(Integer.MIN_VALUE);
-        final Thread reader = Thread.ofVirtual().start(() -> {
+        final Thread reader = new Thread(() -> {
             try {
                 result.set(vt.input().read(new byte[8], 0, 8));
             } catch (final IOException e) {
                 result.set(-99);
             }
         });
-        // Give the virtual thread a chance to park, then close.
+        reader.start();
+        // Give the reader thread a chance to park, then close.
         Thread.yield();
         vt.close();
-        reader.join(Duration.ofSeconds(2));
+        reader.join(2000);
         assertFalse(reader.isAlive());
         assertEquals(-1, result.get());
     }
@@ -172,7 +174,7 @@ class VirtualTerminalTest {
                 decoder.feed(buffer, 0, count, out::add);
                 decoder.flush(out::add);
                 assertEquals(1, out.size(), "decoded message count for " + key + ": " + out);
-                final KeyMsg msg = (KeyMsg) out.getFirst();
+                final KeyMsg msg = (KeyMsg) out.get(0);
                 assertEquals(key, msg.key(), "round trip for key " + key);
             } catch (final IOException e) {
                 throw new AssertionError(e);

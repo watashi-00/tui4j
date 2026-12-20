@@ -242,4 +242,34 @@ class ViewTest {
         final View view = View.text("a  ").style(Style.of().bg(bg));
         assertEquals("a  ", view.plain());
     }
+
+    @Test
+    void styleBorderTitleDrawnOnTopEdgeAndTruncated() {
+        final View view = View.text("content here")
+                .style(Style.of().width(14).border(Border.NORMAL).borderTitle("PANEL"));
+        assertEquals("┌─┤ PANEL ├────┐", view.lines().get(0).text());
+        final View narrow = View.text("x")
+                .style(Style.of().width(8).border(Border.NORMAL).borderTitle("VERY LONG TITLE"));
+        assertEquals(10, narrow.lines().get(0).text().length());
+        assertTrue(narrow.lines().get(0).text().startsWith("┌─┤ VERY"));
+        final View cleared = View.text("x")
+                .style(Style.of().width(8).border(Border.NORMAL).borderTitle("T").borderTitle(null));
+        assertEquals("┌────────┐", cleared.lines().get(0).text());
+    }
+
+    @Test
+    void canvasDrawEmbedsViewWithStylesAndClipping() {
+        final View widget = View.text("ab\ncd").style(Style.of().fg(Color.ansi(2)));
+        final View view = View.canvas(5, 3, canvas -> {
+            canvas.text(0, 0, ".....", Style.of());
+            canvas.draw(2, 1, widget);
+            canvas.draw(4, 2, widget);
+            canvas.draw(-1, -1, widget);
+        });
+        assertEquals("d....", view.lines().get(0).text());
+        assertEquals("  ab ", view.lines().get(1).text());
+        assertEquals("  cda", view.lines().get(2).text());
+        assertEquals(Color.ansi(2), view.cellAt(2, 1).style().fg());
+        assertEquals(Color.ansi(2), view.cellAt(4, 2).style().fg());
+    }
 }

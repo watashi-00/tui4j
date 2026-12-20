@@ -11,6 +11,8 @@ public record TickMsg(String tag) implements Msg {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param tag application-defined tag identifying the timer
      */
     public TickMsg {
         Objects.requireNonNull(tag, "tag");

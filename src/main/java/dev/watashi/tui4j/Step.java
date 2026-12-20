@@ -16,6 +16,9 @@ public record Step<M>(M model, Cmd cmd) {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param model the next model; may be {@code null} only if the application * permits it
+     * @param cmd the command to run; {@code null} is normalized to * {@link Cmd#none()}
      */
     public Step {
         cmd = cmd == null ? Cmd.none() : cmd;

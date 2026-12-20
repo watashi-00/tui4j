@@ -16,6 +16,10 @@ public record Cell(int codePoint, Style style, boolean continuation) {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param codePoint Unicode code point (ignored for continuation cells)
+     * @param style cell style, never {@code null}
+     * @param continuation true for the second cell of a wide character
      */
     public Cell {
         if (style == null) {

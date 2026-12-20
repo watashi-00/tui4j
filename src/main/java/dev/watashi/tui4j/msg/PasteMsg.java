@@ -11,6 +11,8 @@ public record PasteMsg(String text) implements Msg {
 
     /**
      * Validates and normalizes the components.
+     *
+     * @param text pasted text with line endings normalized to {@code "\n"}
      */
     public PasteMsg {
         Objects.requireNonNull(text, "text");

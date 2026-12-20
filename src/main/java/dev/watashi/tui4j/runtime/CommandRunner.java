@@ -21,11 +21,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * Executes {@link Cmd} trees on worker virtual threads and timers, delivering
+ * Executes {@link Cmd} trees on worker threads and timers, delivering
  * produced messages to a sink.
  *
  * <p>Leaf commands ({@code of}, {@code attempt}, {@code run}) execute on
- * virtual threads, ticks on the injected {@link Scheduler}, and composite
+ * a cached pool of daemon worker threads, ticks on the injected
+ * {@link Scheduler}, and composite
  * commands coordinate their children. Failures are converted to
  * {@link CmdFailedMsg}; no exception escapes into the UI loop. Closing the
  * runner cancels pending ticks, interrupts workers and suppresses late
@@ -48,7 +49,11 @@ public final class CommandRunner implements AutoCloseable {
     public CommandRunner(final Scheduler scheduler, final Consumer<Msg> sink) {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.sink = Objects.requireNonNull(sink, "sink");
-        this.workers = Executors.newVirtualThreadPerTaskExecutor();
+        this.workers = Executors.newCachedThreadPool(task -> {
+            final Thread thread = new Thread(task, "tui4j-worker");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /**
@@ -139,7 +144,7 @@ public final class CommandRunner implements AutoCloseable {
         if (children.isEmpty() || closed) {
             return CompletableFuture.completedFuture(false);
         }
-        CompletableFuture<Boolean> chain = execute(children.getFirst());
+        CompletableFuture<Boolean> chain = execute(children.get(0));
         for (int i = 1; i < children.size(); i++) {
             final Cmd next = children.get(i);
             chain = chain.thenCompose(quit -> Boolean.TRUE.equals(quit) || closed
