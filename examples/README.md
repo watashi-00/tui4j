@@ -1,6 +1,6 @@
 # tui4j examples
 
-Five small, self-contained applications that show how the pieces of `tui4j`
+Seven small, self-contained applications that show how the pieces of `tui4j`
 fit together. Every example is a plain `App<Model>` with an immutable model,
 a pure `update` and a pure `view`.
 
@@ -103,3 +103,28 @@ lines, a compact `Help` footer and a `Modal` overlay.
 
 While the About dialog is open, other keys are ignored except `m`, `Esc` and
 the quit keys.
+
+### `sysmon` - real system metrics
+
+`SysMon` reads live OS and JVM metrics every 500 ms: `ProgressBar` meters
+for CPU, RAM and disk, a CPU history sparkline drawn on a `Canvas`, and a
+selectable `Table` of processes ranked by total CPU time.
+
+| Key            | Action           |
+|----------------|------------------|
+| `Up`/`Down`    | Select a process |
+| `q` or `Ctrl+C`| Quit             |
+
+### `logviewer` - tabs, search and modal
+
+`LogViewer` filters a synthetic log stream by level `Tabs` and live
+`TextInput` search, with per-level colors and a detail `Modal`.
+
+| Key            | Action                    |
+|----------------|---------------------------|
+| `Tab`          | Cycle level filter        |
+| `/`            | Focus search              |
+| `Up`/`Down`    | Select an entry           |
+| `Enter`        | Open entry detail         |
+| `Esc`          | Close search or detail    |
+| `q` or `Ctrl+C`| Quit                      |
